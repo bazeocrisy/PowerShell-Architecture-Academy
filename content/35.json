@@ -1,0 +1,346 @@
+{
+  "number": 35,
+  "title": "Permissions, ACLs and execution policy",
+  "summary": "Understand access decisions, run context and script policy without weakening device security.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Get-Acl",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-acl",
+      "note": "Inspect security descriptors and access rules."
+    },
+    {
+      "title": "Execution policies",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies",
+      "note": "Policy scope and precedence."
+    },
+    {
+      "title": "Remediations",
+      "url": "https://learn.microsoft.com/intune/device-management/tools/deploy-remediations",
+      "note": "Script execution settings."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Access control lists",
+      "goal": "Inspect permissions and distinguish ownership from allowed actions.",
+      "teaching": [
+        {
+          "heading": "Windows access decisions",
+          "paragraphs": [
+            "Windows associates a security descriptor with securable objects such as files and registry keys. The discretionary ACL contains access control entries specifying a principal, rights and allow/deny type. The effective access for a process depends on its token, groups, explicit and inherited rules, and other Windows security controls. Owner is not a synonym for full access. A process might read a file yet lack permission to append a log or replace it."
+          ]
+        },
+        {
+          "heading": "Read evidence before changing anything",
+          "paragraphs": [
+            "Get-Acl retrieves a security descriptor. Use .Owner and .Access to inspect the owner and entries. Access rules have IdentityReference, FileSystemRights (for file system objects), AccessControlType and IsInherited. Group entries and inheritance matter. A single allow entry does not establish full effective access; do not grant Everyone full control to fix an install. Use an approved dedicated folder and least privilege."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Access decision",
+        "items": [
+          {
+            "label": "Process token",
+            "detail": "Identity and group SIDs"
+          },
+          {
+            "label": "Object ACL",
+            "detail": "Allow/deny rules"
+          },
+          {
+            "label": "Requested right",
+            "detail": "Read, write, execute"
+          },
+          {
+            "label": "Windows",
+            "detail": "Permits or denies operation"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "C:\\Lab\\Logs is owned by LAB\\Admin; SYSTEM has full control; Users have read.",
+        "steps": [
+          {
+            "command": "(Get-Acl -LiteralPath C:\\Lab\\Logs).Owner",
+            "output": "LAB\\Admin",
+            "instruction": "Inspect the owner.",
+            "explanation": "Ownership and rights are different concepts."
+          },
+          {
+            "command": "(Get-Acl -LiteralPath C:\\Lab\\Logs).Access | Select-Object IdentityReference,FileSystemRights,AccessControlType",
+            "output": "IdentityReference       FileSystemRights  AccessControlType\nNT AUTHORITY\\SYSTEM     FullControl       Allow\nBUILTIN\\Users           ReadAndExecute    Allow",
+            "instruction": "Inspect selected access entries.",
+            "explanation": "SYSTEM can perform more operations than ordinary users in this fixture."
+          }
+        ],
+        "challenge": {
+          "prompt": "Inspect only the inheritance flag and identity of each access entry.",
+          "command": "(Get-Acl -LiteralPath C:\\Lab\\Logs).Access | Select-Object IdentityReference,IsInherited",
+          "output": "IdentityReference       IsInherited\nNT AUTHORITY\\SYSTEM     True\nBUILTIN\\Users           True",
+          "hint": "Select-Object IdentityReference,IsInherited.",
+          "explanation": "Inheritance reveals whether entries originate from a parent object."
+        },
+        "realPractice": "Inspect ACLs on a folder you own in a personal VM. Do not modify ACLs on OS or work-managed directories."
+      },
+      "questions": [
+        {
+          "prompt": "Does file ownership alone prove the current process can write it?",
+          "options": [
+            "Yes, always.",
+            "Only when 64-bit.",
+            "No. Effective access depends on token and rights."
+          ],
+          "answer": 2,
+          "explanation": "Ownership is one part of the security descriptor."
+        },
+        {
+          "prompt": "Which property identifies the rights on a file-system ACL entry?",
+          "options": [
+            "ExitCode",
+            "FileSystemRights",
+            "BuildNumber"
+          ],
+          "answer": 1,
+          "explanation": "ACL entries describe rights requested or granted."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Context, least privilege and troubleshooting",
+      "goal": "Diagnose access failures without bypassing controls.",
+      "teaching": [
+        {
+          "heading": "Identity matters",
+          "paragraphs": [
+            "Intune can run a script in SYSTEM or user context, depending on configuration. SYSTEM does not mean every application resource is accessible: network identity, encryption, per-user profiles, controlled folders and application protection may differ. Testing as yourself only tests your user token. A standard user may see a directory yet be unable to modify it."
+          ]
+        },
+        {
+          "heading": "Evidence-based triage",
+          "paragraphs": [
+            "First capture who runs the process, its bitness and the exact operation that fails. Then inspect the actual target’s ACL. Distinguish access denied from missing path or wrong registry view. A secure fix is to use an approved location writable by the intended identity or ask the appropriate administrator to authorize a narrow permission change. Avoid running everything elevated merely to avoid debugging."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Troubleshoot",
+        "items": [
+          {
+            "label": "whoami",
+            "detail": "Current identity"
+          },
+          {
+            "label": "Path",
+            "detail": "Exact target"
+          },
+          {
+            "label": "ACL",
+            "detail": "Inspect access entries"
+          },
+          {
+            "label": "Fix",
+            "detail": "Use approved least privilege"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Synthetic shell is LAB\\Student; current process is 64-bit.",
+        "steps": [
+          {
+            "command": "whoami",
+            "output": "lab\\student",
+            "instruction": "Identify the current token identity.",
+            "explanation": "A user-context test is not a SYSTEM-context test."
+          },
+          {
+            "command": "[Environment]::Is64BitProcess",
+            "output": "True",
+            "instruction": "Inspect process architecture.",
+            "explanation": "Bitness can influence redirected paths and registry views."
+          }
+        ],
+        "challenge": {
+          "prompt": "Inspect whether the synthetic log folder exists before checking ACL.",
+          "command": "Test-Path -LiteralPath C:\\Lab\\Logs",
+          "output": "True",
+          "hint": "Use Test-Path before permission investigation.",
+          "explanation": "Existence and write permission are separate checks."
+        },
+        "realPractice": "In a VM, compare a standard session to an authorized admin test session only for read-only identity and ACL queries; do not perform real permission changes."
+      },
+      "questions": [
+        {
+          "prompt": "A script works as you but fails in SYSTEM context. First step?",
+          "options": [
+            "Record identity, architecture, exact path and failure.",
+            "Grant Everyone FullControl.",
+            "Disable security tools."
+          ],
+          "answer": 0,
+          "explanation": "The comparison isolates context-dependent behavior."
+        },
+        {
+          "prompt": "Does Test-Path True guarantee you can write a file?",
+          "options": [
+            "Yes.",
+            "Only with PowerShell 7.",
+            "No. Existence is not access authorization."
+          ],
+          "answer": 2,
+          "explanation": "Check intended access separately."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Execution policies and precedence",
+      "goal": "Interpret script launch policy without changing organization settings.",
+      "teaching": [
+        {
+          "heading": "Execution policy is a safety feature",
+          "paragraphs": [
+            "PowerShell execution policy governs circumstances under which scripts load and run. It is not a complete security boundary. Restricted allows individual commands but not scripts; AllSigned requires trusted signatures, including local scripts; RemoteSigned distinguishes local scripts from downloaded scripts requiring appropriate signature unless appropriately unblocked after review. Bypass suppresses policy prompts and restrictions, but does not confer administrative rights or override application control."
+          ]
+        },
+        {
+          "heading": "Scope and authority",
+          "paragraphs": [
+            "Get-ExecutionPolicy -List displays MachinePolicy, UserPolicy, Process, CurrentUser and LocalMachine. Group Policy scopes take priority; then Process, CurrentUser, LocalMachine. An Undefined scope does not provide a setting. Effective policy is not necessarily the most restrictive listed value: precedence is by scope. Do not set Bypass as a routine fix on managed devices. Validate signature requirements and coordinate policy with security owners."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Precedence (high → low)",
+        "items": [
+          {
+            "label": "MachinePolicy",
+            "detail": "Computer Group Policy"
+          },
+          {
+            "label": "UserPolicy",
+            "detail": "User Group Policy"
+          },
+          {
+            "label": "Process",
+            "detail": "Current session"
+          },
+          {
+            "label": "CurrentUser / LocalMachine",
+            "detail": "User setting / machine setting"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture: MachinePolicy is AllSigned; CurrentUser RemoteSigned.",
+        "steps": [
+          {
+            "command": "Get-ExecutionPolicy -List",
+            "output": "Scope          ExecutionPolicy\nMachinePolicy  AllSigned\nUserPolicy     Undefined\nProcess        Undefined\nCurrentUser    RemoteSigned\nLocalMachine   RemoteSigned",
+            "instruction": "View each scope.",
+            "explanation": "MachinePolicy is authoritative in this fixture."
+          },
+          {
+            "command": "Get-ExecutionPolicy",
+            "output": "AllSigned",
+            "instruction": "Ask for the effective policy.",
+            "explanation": "A higher-priority defined Group Policy wins."
+          }
+        ],
+        "challenge": {
+          "prompt": "Use the effective-policy command to confirm whether AllSigned is active.",
+          "command": "(Get-ExecutionPolicy) -eq \"AllSigned\"",
+          "output": "True",
+          "hint": "Compare the returned policy to AllSigned.",
+          "explanation": "The result tells you whether an effective AllSigned policy applies."
+        },
+        "realPractice": "Inspect current scope values on your personal VM without changing them. Read official docs before configuring lab-only policies."
+      },
+      "questions": [
+        {
+          "prompt": "Which scope wins here: MachinePolicy AllSigned or CurrentUser RemoteSigned?",
+          "options": [
+            "CurrentUser",
+            "Randomly chosen",
+            "MachinePolicy"
+          ],
+          "answer": 2,
+          "explanation": "Group Policy precedes CurrentUser."
+        },
+        {
+          "prompt": "Does execution policy Bypass grant admin rights?",
+          "options": [
+            "Yes.",
+            "No. It is not an elevation mechanism.",
+            "Only on SYSTEM."
+          ],
+          "answer": 1,
+          "explanation": "Execution policy and authorization are different."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which object stores access entries?",
+      "options": [
+        "The exit code.",
+        "A discretionary ACL.",
+        "The transcript."
+      ],
+      "answer": 1,
+      "explanation": "ACLs describe principal rights."
+    },
+    {
+      "prompt": "Which property shows whether an entry came from a parent?",
+      "options": [
+        "Version",
+        "ComputerName",
+        "IsInherited"
+      ],
+      "answer": 2,
+      "explanation": "Inherited access rules originate higher in the hierarchy."
+    },
+    {
+      "prompt": "Why test the intended Intune run context?",
+      "options": [
+        "Different tokens can have different resources and access.",
+        "To force every user into admin.",
+        "To erase logs."
+      ],
+      "answer": 0,
+      "explanation": "Context affects permissions and environment."
+    },
+    {
+      "prompt": "Which tool lists policy scopes without changes?",
+      "options": [
+        "Set-ExecutionPolicy Bypass",
+        "Start-Process -Verb RunAs",
+        "Get-ExecutionPolicy -List"
+      ],
+      "answer": 2,
+      "explanation": "Read-only inspection precedes decisions."
+    },
+    {
+      "prompt": "A managed device has a restrictive Group Policy. What is the proper response?",
+      "options": [
+        "Disable application control.",
+        "Coordinate authorized policy/signature requirements; do not bypass.",
+        "Use an arbitrary policy override."
+      ],
+      "answer": 1,
+      "explanation": "Enterprise security controls must remain intact."
+    }
+  ]
+}

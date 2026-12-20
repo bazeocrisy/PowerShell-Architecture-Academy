@@ -1,0 +1,369 @@
+{
+  "number": 26,
+  "title": "Application detection: registry, file, version and MSI",
+  "summary": "Design detection that accurately measures desired state; prevent false positives and repeat installation.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Add and assign Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Installation intent, return codes, detection and dependencies"
+    },
+    {
+      "title": "Uninstall registry properties",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/uninstall-registry-key",
+      "note": "Registration entries for MSI apps"
+    },
+    {
+      "title": "Product codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/product-codes",
+      "note": "Product identity"
+    },
+    {
+      "title": "Registry redirector",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/winprog64/registry-redirector",
+      "note": "32 and 64 bit registry views"
+    },
+    {
+      "title": "Get-ItemProperty",
+      "url": "https://learn.microsoft.com/powershell/module/microsoft.powershell.management/get-itemproperty?view=powershell-7.3",
+      "note": "Read registry values"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Detection is a predicate",
+      "goal": "Distinguish requirements, execution and detection.",
+      "teaching": [
+        {
+          "heading": "Ask the right question",
+          "paragraphs": [
+            "Detection asks whether the desired application state already exists. It is independent of installer exit status: a successful installer can produce a different state, and a correct existing app may not need installation at all. Your rule should be inexpensive, read-only and repeatable. Never place an install command inside detection."
+          ]
+        },
+        {
+          "heading": "Define desired state before writing code",
+          "paragraphs": [
+            "For a specific Viewer 2.4 x64 release, evidence could be the exact registered product, an expected file and a minimum supported version. A stale marker file is weak evidence. For a minimum version rule, a supported newer release should count; for an exact build pin, a newer release may intentionally not count. Write down which semantics you intend."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Detection is a predicate — mental model",
+        "items": [
+          {
+            "label": "Requirements",
+            "detail": "Can this device run it?"
+          },
+          {
+            "label": "Detection",
+            "detail": "Is desired state present?"
+          },
+          {
+            "label": "Installation",
+            "detail": "Change state only when needed"
+          },
+          {
+            "label": "Re-detection",
+            "detail": "Verify actual state"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare a source package and installed app evidence.",
+        "steps": [
+          {
+            "command": "Test-Path 'C:\\Lab\\Viewer.msi'",
+            "output": "True",
+            "instruction": "Check package source.",
+            "explanation": "Not installation evidence."
+          },
+          {
+            "command": "Test-Path 'C:\\Program Files\\Contoso\\Viewer.exe'",
+            "output": "True",
+            "instruction": "Check installed executable.",
+            "explanation": "File presence is stronger evidence but version still matters."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check installed executable's FileVersion.",
+          "command": "(Get-Item 'C:\\Program Files\\Contoso\\Viewer.exe').VersionInfo.FileVersion",
+          "output": "2.4.0.0",
+          "hint": "Access VersionInfo.FileVersion.",
+          "explanation": "The version can be compared with the desired state."
+        },
+        "realPractice": "Design a truth table for missing file, stale marker, correct version, newer version and wrong product."
+      },
+      "questions": [
+        {
+          "prompt": "What should detection do?",
+          "options": [
+            "Install if missing",
+            "Read desired state",
+            "Always return true"
+          ],
+          "answer": 1,
+          "explanation": "Detection must not modify state."
+        },
+        {
+          "prompt": "What distinguishes detection from requirements?",
+          "options": [
+            "No distinction",
+            "Requirements gate eligibility; detection checks presence",
+            "Detection is only a download"
+          ],
+          "answer": 1,
+          "explanation": "Eligibility and installed state are different."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Registry and version comparisons",
+      "goal": "Use explicit version types, not strings that sort lexically.",
+      "teaching": [
+        {
+          "heading": "Read the right evidence",
+          "paragraphs": [
+            "Get-ItemProperty reads registry values in the process's view unless you deliberately select one. Use explicit view or the appropriate Intune registry setting for x86 vs x64. The registry's DisplayVersion can be missing or vendor-formatted. Where versions are numeric dotted forms, cast to [version]; if vendor formats include labels or suffixes, design an explicit parser or use other evidence."
+          ]
+        },
+        {
+          "heading": "Why strings mislead",
+          "paragraphs": [
+            "The string '2.10' can sort before '2.9' because character ordering encounters '1' before '9'. [version] comparison interprets components numerically. When detection reads an actual file, validate existence before trying properties. Missing or malformed evidence should not silently become a detected result."
+          ]
+        },
+        {
+          "heading": "Compare the right format",
+          "paragraphs": [
+            "The version number 2.4 may not be identical to 2.4.0 as represented by System.Version because omitted components are distinct. Establish a normalization policy and test expected version formats. Don't round or strip prerelease identifiers indiscriminately."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Registry and version comparisons — mental model",
+        "items": [
+          {
+            "label": "Read",
+            "detail": "Registry or file"
+          },
+          {
+            "label": "Normalize",
+            "detail": "Validate version format"
+          },
+          {
+            "label": "Compare",
+            "detail": "Numeric version"
+          },
+          {
+            "label": "Decide",
+            "detail": "Desired state present or missing"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare version representations.",
+        "steps": [
+          {
+            "command": "'2.10' -lt '2.9'",
+            "output": "True",
+            "instruction": "Observe lexical comparison.",
+            "explanation": "Character order gives the misleading result."
+          },
+          {
+            "command": "[version]'2.10' -gt [version]'2.9'",
+            "output": "True",
+            "instruction": "Use typed versions.",
+            "explanation": "Numeric component ordering matches release meaning."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether version 2.4.1 meets minimum 2.4.0.",
+          "command": "[version]'2.4.1' -ge [version]'2.4.0'",
+          "output": "True",
+          "hint": "Use -ge on two [version] operands.",
+          "explanation": "Newer release satisfies the chosen minimum rule."
+        },
+        "realPractice": "On a VM read a known app's version. Compare the numeric portion after confirming it is a valid System.Version format."
+      },
+      "questions": [
+        {
+          "prompt": "Which comparison safely orders dotted numeric versions?",
+          "options": [
+            "[version] casts",
+            "Always compare strings",
+            "Compare text length"
+          ],
+          "answer": 0,
+          "explanation": "Version components are numeric."
+        },
+        {
+          "prompt": "What if a DisplayVersion value is '2.4-beta'?",
+          "options": [
+            "Assume parse succeeds",
+            "Treat as a supported numeric version by removing random characters",
+            "Use documented parsing or another signal"
+          ],
+          "answer": 2,
+          "explanation": "A malformed [version] input can fail."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Intune detection rules and script contract",
+      "goal": "Separate rule combinations from custom script output requirements.",
+      "teaching": [
+        {
+          "heading": "Manual rules",
+          "paragraphs": [
+            "Intune supports MSI, file and registry detection criteria. All configured manual rules must be met. An x86 or x64 context must align with where the application writes evidence. For MSI rules use the actual product code; if exact installed version matters, choose an appropriate version condition. Multiple alternative installers might need a carefully designed custom script instead of ANDing mutually exclusive identities."
+          ]
+        },
+        {
+          "heading": "Custom detection",
+          "paragraphs": [
+            "For Intune Win32 custom detection, the script must exit 0 and emit data to standard output for the app to be detected. Exit 0 by itself without STDOUT is not sufficient. Avoid emitting accidental stdout on failure; return nonzero without success output when missing. Any data on STDERR makes detection evaluate as not installed, even with a zero exit code and data on STDOUT. Keep detailed diagnostics in a private local log, if needed, not mixed into the detection contract."
+          ]
+        },
+        {
+          "heading": "Not a remediation contract",
+          "paragraphs": [
+            "Win32 custom detection and Remediations detection use different semantics; later modules cover Remediations. Never assume the same exit convention means the same thing across workloads."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Intune detection rules and script contract — mental model",
+        "items": [
+          {
+            "label": "Manual",
+            "detail": "All rules true"
+          },
+          {
+            "label": "Custom detected",
+            "detail": "Exit 0 + nonempty stdout + empty stderr"
+          },
+          {
+            "label": "Custom missing",
+            "detail": "Nonzero exit, empty stdout, or any stderr"
+          },
+          {
+            "label": "Diagnostics",
+            "detail": "Separate from detection result"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Interpret fictional results as objects, without exiting the simulated shell.",
+        "steps": [
+          {
+            "command": "$r = [pscustomobject]@{ExitCode=0;StdOut='Installed';StdErr=''}; $r",
+            "output": "ExitCode StdOut    StdErr\n-------- ------    ------\n       0 Installed",
+            "instruction": "Inspect a detected result.",
+            "explanation": "Exit is zero, stdout has data and stderr is empty."
+          },
+          {
+            "command": "$r.ExitCode -eq 0 -and $r.StdOut.Length -gt 0 -and $r.StdErr.Length -eq 0",
+            "output": "True",
+            "instruction": "Evaluate the contract.",
+            "explanation": "The three conditions are met."
+          }
+        ],
+        "challenge": {
+          "prompt": "Test exit 0 with empty stdout and no stderr: (0 -eq 0) -and (''.Length -gt 0) -and (''.Length -eq 0).",
+          "command": "(0 -eq 0) -and (''.Length -gt 0) -and (''.Length -eq 0)",
+          "output": "False",
+          "hint": "Check all three conditions.",
+          "explanation": "No stdout means not detected."
+        },
+        "realPractice": "Write a detection script in a disposable lab file: if expected path/version meets criteria, Write-Output 'Installed'; exit 0; otherwise exit 1. Run it as a standalone child PowerShell process only after reviewing it."
+      },
+      "questions": [
+        {
+          "prompt": "Custom Win32 detection reports present when what is true?",
+          "options": [
+            "Only exit 0",
+            "Exit 0, STDOUT data and no STDERR data",
+            "Only stderr output"
+          ],
+          "answer": 1,
+          "explanation": "All three conditions must be satisfied; data on STDERR makes the result not installed."
+        },
+        {
+          "prompt": "How do multiple manual detection rules combine?",
+          "options": [
+            "OR by default",
+            "Randomly",
+            "AND"
+          ],
+          "answer": 2,
+          "explanation": "All configured rules must be satisfied."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Detection must be what?",
+      "options": [
+        "Read-only",
+        "An installer",
+        "A reboot script"
+      ],
+      "answer": 0,
+      "explanation": "It measures state."
+    },
+    {
+      "prompt": "Compare 2.9 and 2.10 numerically. Which is newer?",
+      "options": [
+        "2.9",
+        "2.10",
+        "Equal"
+      ],
+      "answer": 1,
+      "explanation": "10 is greater than 9 in the second component."
+    },
+    {
+      "prompt": "MSI ProductCode alone may miss which distinction?",
+      "options": [
+        "Publisher length",
+        "A minor revision retaining the code",
+        "The package icon"
+      ],
+      "answer": 1,
+      "explanation": "Version may be needed."
+    },
+    {
+      "prompt": "Exit 0, nonempty STDOUT, but data on STDERR: detected?",
+      "options": [
+        "Yes",
+        "No",
+        "Only as SYSTEM"
+      ],
+      "answer": 1,
+      "explanation": "No. Any data on STDERR causes Intune Win32 detection to evaluate as not installed."
+    },
+    {
+      "prompt": "If an app is present only in 32-bit view, what fixes a false negative?",
+      "options": [
+        "Delete 64-bit key",
+        "Choose correct registry view",
+        "Always report installed"
+      ],
+      "answer": 1,
+      "explanation": "Match actual evidence location."
+    }
+  ]
+}

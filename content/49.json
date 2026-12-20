@@ -1,0 +1,374 @@
+{
+  "number": 49,
+  "title": "Deployment testing and documentation",
+  "summary": "Construct a defensible test matrix and release record before assigning a Win32 package.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Prepare Win32 app content",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/create-win32-package",
+      "note": "IntuneWinAppUtil workflow and prerequisites."
+    },
+    {
+      "title": "Add, assign and monitor Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Requirements, detection, command lines, intent and return codes."
+    },
+    {
+      "title": "Troubleshoot Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/troubleshoot-win32",
+      "note": "Client and service evidence; log purposes."
+    },
+    {
+      "title": "Monitor app information and assignments",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/monitor-assignments",
+      "note": "Device and user installation status."
+    },
+    {
+      "title": "Windows Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/desktop/msi/standard-installer-command-line-options",
+      "note": "Silent MSI and reboot switches."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Build a reproducible package contract",
+      "goal": "Record source, hash, context, supported commands and detection.",
+      "teaching": [
+        {
+          "heading": "Package manifest",
+          "paragraphs": [
+            "A reproducible Win32 package includes the vendor source and version, trusted origin, installer hash, license/usage constraints, architecture, supported quiet install and uninstall commands, return-code semantics, prerequisites, reboot behavior, detection and ownership. These facts should be established before upload. Store installation and detection scripts under version control, but keep binaries and logs separate when licensing or data handling requires. Never publish proprietary installer content or real organizational logs to a public repository.",
+            "The Microsoft Win32 Content Prep Tool converts a source folder into .intunewin. Keep the tool and output folder outside the source directory because the tool includes the source folder’s contents. For a wrapper-based deployment, include only approved dependencies and scripts. Use a verified entry point, such as the install script or executable. A source hash and script version make later troubleshooting reproducible."
+          ]
+        },
+        {
+          "heading": "Read-only integrity verification",
+          "paragraphs": [
+            "Get-FileHash -Algorithm SHA256 computes a digest that can be compared against a trusted known value or archived source fingerprint. Hash equality establishes byte-for-byte equivalence to the reference, not vendor identity. Signature validation, acquisition source and package applicability remain separate checks. Record both when available."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Package record",
+        "items": [
+          {
+            "label": "Source",
+            "detail": "Vendor and version"
+          },
+          {
+            "label": "Hash and trust",
+            "detail": "Fingerprint and signature"
+          },
+          {
+            "label": "Behavior",
+            "detail": "Commands and exit mapping"
+          },
+          {
+            "label": "Detection",
+            "detail": "Evidence and version"
+          },
+          {
+            "label": "Scope",
+            "detail": "Architecture and context"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect synthetic installer identity and file hash.",
+        "steps": [
+          {
+            "command": "Get-FileHash 'C:\\Lab\\Source\\LabApp.msi' -Algorithm SHA256 | Select-Object Algorithm,Hash",
+            "output": "Algorithm Hash\n--------- ----\nSHA256    0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+            "instruction": "Compute sample package fingerprint.",
+            "explanation": "The value is fictional, not an actual vendor hash."
+          },
+          {
+            "command": "Get-Item 'C:\\Lab\\Source\\LabApp.msi' | Select-Object Name,Length",
+            "output": "Name       Length\n----       ------\nLabApp.msi 1048576",
+            "instruction": "Record sample file metadata.",
+            "explanation": "Identity and size complement the fingerprint."
+          }
+        ],
+        "challenge": {
+          "prompt": "Inspect the synthetic MSI signature status.",
+          "command": "(Get-AuthenticodeSignature 'C:\\Lab\\Source\\LabApp.msi').Status",
+          "output": "Valid",
+          "hint": "Use the Status property.",
+          "explanation": "Validate the expected publisher separately from the status."
+        },
+        "realPractice": "Hash a harmless personal file to practice reproducibility. For an actual installer, use the official vendor download and approved lab VM; do not upload it here."
+      },
+      "questions": [
+        {
+          "prompt": "Does SHA256 hash equality alone prove the vendor identity?",
+          "options": [
+            "No",
+            "Yes",
+            "Only for MSI"
+          ],
+          "answer": 0,
+          "explanation": "A trusted reference and signature/source validation are separate."
+        },
+        {
+          "prompt": "Where should the packaging tool and output be stored?",
+          "options": [
+            "Inside the MSI database",
+            "Outside the source folder",
+            "Inside every app folder"
+          ],
+          "answer": 1,
+          "explanation": "The packaging tool includes source-folder contents."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Test the whole lifecycle",
+      "goal": "Cover clean install, version upgrade, restart, failure and uninstall.",
+      "teaching": [
+        {
+          "heading": "A deliberate matrix",
+          "paragraphs": [
+            "A clean installation proves little about a real estate with older versions, stale metadata or multiple profiles. Test fresh install, repeat install, upgrade from supported old version, same version, newer version handling, missing prerequisite, non-applicable architecture, insufficient permission where relevant, pending reboot and removal. Run in the intended context and host architecture. Observe both process return code and detection; uninstall must be validated against actual product absence, with expected data retention documented.",
+            "For each scenario define input state, expected applicability and detection, expected return category, post-action evidence and recovery. In a personal VM take an authorized checkpoint or snapshot before a destructive test. Use snapshots for controlled lab rollback, not as a substitute for a tested enterprise rollback strategy. For script logic, mock external process results and assert all expected cases before a real test."
+          ]
+        },
+        {
+          "heading": "Avoid premature release",
+          "paragraphs": [
+            "A passing happy path does not qualify a package for broad use. A false positive detection can skip installation, a false negative can create retries and user impact, and reboot-required success can be misreported. Escalate unresolved security or data-loss risks rather than making a test pass by loosening rules."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Lifecycle matrix",
+        "items": [
+          {
+            "label": "Clean",
+            "detail": "Installer runs and detects"
+          },
+          {
+            "label": "Already current",
+            "detail": "Detection avoids redundant run"
+          },
+          {
+            "label": "Old",
+            "detail": "Upgrade to intended version"
+          },
+          {
+            "label": "Error/reboot",
+            "detail": "Accurate status and safe handling"
+          },
+          {
+            "label": "Uninstall",
+            "detail": "Actual absence verified"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Evaluate a training matrix containing one unresolved case.",
+        "steps": [
+          {
+            "command": "$tests = @([pscustomobject]@{Case='Clean';Result='Pass'},[pscustomobject]@{Case='Upgrade';Result='Fail'},[pscustomobject]@{Case='Uninstall';Result='Pass'})",
+            "output": "(no output)",
+            "instruction": "Create the fictional test results.",
+            "explanation": "The result describes only the simulated test."
+          },
+          {
+            "command": "$tests | Where-Object Result -eq 'Fail' | Select-Object Case",
+            "output": "Case\n----\nUpgrade",
+            "instruction": "Find blocked scenarios.",
+            "explanation": "Upgrade failure prevents release approval."
+          }
+        ],
+        "challenge": {
+          "prompt": "Count the passing test cases.",
+          "command": "($tests | Where-Object Result -eq 'Pass' | Measure-Object).Count",
+          "output": "2",
+          "hint": "Filter then count using Measure-Object.",
+          "explanation": "Two successes do not outweigh an unresolved release-blocking failure."
+        },
+        "realPractice": "Write a complete lifecycle test matrix in a personal lab folder and mock the outcomes. Use only a disposable VM for actual installer tests."
+      },
+      "questions": [
+        {
+          "prompt": "Which case is essential beyond clean install?",
+          "options": [
+            "Upgrade and uninstall",
+            "Only changing the filename",
+            "Only opening a browser"
+          ],
+          "answer": 0,
+          "explanation": "Lifecycle validation covers more than initial installation."
+        },
+        {
+          "prompt": "Should a package ship if required upgrade test fails?",
+          "options": [
+            "Only if no one knows",
+            "Yes if clean install passes",
+            "No; identify risk and resolve it"
+          ],
+          "answer": 2,
+          "explanation": "An unresolved supported-path failure should block release."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Pilot progression and runbook",
+      "goal": "Translate test evidence into approval, monitoring and a rollback decision.",
+      "teaching": [
+        {
+          "heading": "Release governance",
+          "paragraphs": [
+            "Use a limited pilot of representative test devices in an approved isolated tenant before any broad assignment. Document the package owner, issue tracking record, app version, manifest/hash, source links, scope, command lines, detection settings, prerequisites, expected reboot behavior, dependencies/supersedence, monitoring plan, rollback criteria and known risks. A required assignment and uninstall assignment are different intents; avoid conflicting groups and verify targets before changes.",
+            "In a real organization, release timelines, acceptance criteria and approvals depend on policy. Do not present sample percentages as universal thresholds. Define a documented go/no-go criterion and stop when unexpected high-impact issues occur. Track portal user/device status and reconcile with local AppWorkload evidence and vendor logs. Document installation errors and investigation owner instead of ignoring unavailable or pending statuses."
+          ]
+        },
+        {
+          "heading": "A report with uncertainty",
+          "paragraphs": [
+            "A final report should distinguish passed, failed, pending and not applicable, include the denominator, and record the observation time. Do not label pending devices failed or installed without further evidence. Record a vendor-supported rollback or uninstall plan, and test it before depending on it. Keep logs sanitized before sharing."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Controlled rollout",
+        "items": [
+          {
+            "label": "Lab",
+            "detail": "Functional and negative evidence"
+          },
+          {
+            "label": "Pilot",
+            "detail": "Limited authorized devices"
+          },
+          {
+            "label": "Review",
+            "detail": "Go/no-go and risk"
+          },
+          {
+            "label": "Broader deployment",
+            "detail": "Only after approval"
+          },
+          {
+            "label": "Monitor",
+            "detail": "Outcomes and rollback trigger"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Summarize fabricated pilot outcomes without contacting Intune.",
+        "steps": [
+          {
+            "command": "$pilot = 'Installed','Installed','Failed','Pending','NotApplicable'",
+            "output": "(no output)",
+            "instruction": "Load synthetic device states.",
+            "explanation": "The array contains five illustrative outcomes."
+          },
+          {
+            "command": "$pilot | Group-Object | Select-Object Name,Count",
+            "output": "Name          Count\n----          -----\nFailed            1\nInstalled         2\nNotApplicable     1\nPending           1",
+            "instruction": "Summarize the observed states.",
+            "explanation": "Keep pending separate; document the denominator and sample time."
+          }
+        ],
+        "challenge": {
+          "prompt": "Count the devices still pending.",
+          "command": "($pilot | Where-Object { $_ -eq 'Pending' } | Measure-Object).Count",
+          "output": "1",
+          "hint": "Filter by Pending and count.",
+          "explanation": "A pending device is not confirmed installed or failed."
+        },
+        "realPractice": "Create an offline runbook with a fictitious pilot group and explicit stop criteria. Never deploy to your work tenant as a learning exercise."
+      },
+      "questions": [
+        {
+          "prompt": "What should a deployment runbook include?",
+          "options": [
+            "Only a claimed success percentage",
+            "Only an installer filename",
+            "Version, evidence, prerequisites, monitoring and rollback"
+          ],
+          "answer": 2,
+          "explanation": "These records make testing and operations reproducible."
+        },
+        {
+          "prompt": "How should pending device status be handled?",
+          "options": [
+            "Count as success",
+            "Count as a separate state",
+            "Silently discard it"
+          ],
+          "answer": 1,
+          "explanation": "Pending is uncertainty, not a final result."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Two package builds use an MSI with the same filename but different SHA-256 hashes. What does this establish?",
+      "options": [
+        "The package is always malicious",
+        "The bytes differ; validate expected source, signature and release before packaging",
+        "The installed version definitely changed"
+      ],
+      "answer": 1,
+      "explanation": "Hash difference detects byte changes, not the reason or identity of the change."
+    },
+    {
+      "prompt": "A detection script reports installed before any app is present on a clean x64 VM. Which lifecycle fault did this reveal?",
+      "options": [
+        "Normal uninstall outcome",
+        "False-positive detection, which can skip needed installation",
+        "False-negative detection, which always means app is corrupt"
+      ],
+      "answer": 1,
+      "explanation": "A clean state must be detected as absent."
+    },
+    {
+      "prompt": "A five-device pilot reports two Installed, one Failed, one Pending and one NotApplicable. How should the reviewer describe readiness?",
+      "options": [
+        "Discard NotApplicable and Pending and declare 2 out of 2 installed",
+        "Claim 100% because two installed",
+        "Record the separate states, denominator, timestamps and unresolved failures/pending"
+      ],
+      "answer": 2,
+      "explanation": "A transparent denominator and state breakdown prevents misleading success metrics."
+    },
+    {
+      "prompt": "The rollback design has not been tested and upgrade fails reproducibly. What is the correct go/no-go recommendation?",
+      "options": [
+        "Pause release and validate upgrade and rollback against the documented contract",
+        "Ship immediately, then test rollback after users report issues",
+        "Proceed because the clean install worked"
+      ],
+      "answer": 0,
+      "explanation": "The whole lifecycle must be evidence-backed before wider deployment."
+    },
+    {
+      "prompt": "Which is a proper setup to practice the package prototype and sharing of example evidence?",
+      "options": [
+        "Employer production devices because their evidence is representative",
+        "A public repository with actual tenant/device names and proprietary MSI files",
+        "Personal isolated VM or approved test tenant, authorized or synthetic files, sanitized logs"
+      ],
+      "answer": 2,
+      "explanation": "Practice safely and avoid disclosing organizational data or unauthorized content."
+    }
+  ]
+}

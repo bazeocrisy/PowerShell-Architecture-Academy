@@ -1,0 +1,357 @@
+{
+  "number": 23,
+  "title": "Silent installation and vendor documentation",
+  "summary": "Plan unattended commands, prove their safety, and preserve installer outcomes.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Standard Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/standard-installer-command-line-options",
+      "note": "Quiet and restart options"
+    },
+    {
+      "title": "Windows Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/command-line-options",
+      "note": "MSI install, uninstall and verbose log arguments"
+    },
+    {
+      "title": "Get-AuthenticodeSignature",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature",
+      "note": "Inspect file signing"
+    },
+    {
+      "title": "Add and assign Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Installation intent, return codes, detection and dependencies"
+    },
+    {
+      "title": "Windows Installer error codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/error-codes",
+      "note": "MSI exit code semantics"
+    }
+  ],
+  "sections": [
+    {
+      "title": "The silent command contract",
+      "goal": "Distinguish UI suppression from reboot and logging controls.",
+      "teaching": [
+        {
+          "heading": "Silent is not safe by itself",
+          "paragraphs": [
+            "For Windows Installer /i installs a package, /qn requests no UI, and /norestart suppresses an automatic restart. An installer can still report a restart required; this is a deferred operational need, not proof that no restart is needed. /L*v requests detailed logging to a specified existing destination directory. Quote paths containing spaces.",
+            "Vendor EXEs can differ: one might use /S, another --silent or an answer file. Treat those examples as examples, not defaults. Verify the vendor's enterprise deployment guide and the exact installer generation. A help switch itself may launch some setups, so use a disposable test environment."
+          ]
+        },
+        {
+          "heading": "A reproducible command",
+          "paragraphs": [
+            "Keep an approved record containing the complete file path, arguments and intended account. Test without an interactive desktop so a hidden modal dialog doesn't surprise you. Silence does not imply a process is complete; wait for its result and validate machine evidence."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "The silent command contract — mental model",
+        "items": [
+          {
+            "label": "Mode",
+            "detail": "/qn"
+          },
+          {
+            "label": "Reboot policy",
+            "detail": "/norestart"
+          },
+          {
+            "label": "Evidence",
+            "detail": "/L*v"
+          },
+          {
+            "label": "Vendor EXE",
+            "detail": "Documented arguments"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Preview MSI switches as strings. No execution.",
+        "steps": [
+          {
+            "command": "Write-Output 'msiexec.exe /i Viewer.msi /qn'",
+            "output": "msiexec.exe /i Viewer.msi /qn",
+            "instruction": "Preview no-UI setup.",
+            "explanation": "The quoted string is inert."
+          },
+          {
+            "command": "Write-Output 'msiexec.exe /i Viewer.msi /qn /norestart'",
+            "output": "msiexec.exe /i Viewer.msi /qn /norestart",
+            "instruction": "Preview reboot suppression.",
+            "explanation": "A deferred restart can still be required."
+          }
+        ],
+        "challenge": {
+          "prompt": "Preview the same command with /L*v Viewer.log appended.",
+          "command": "Write-Output 'msiexec.exe /i Viewer.msi /qn /norestart /L*v Viewer.log'",
+          "output": "msiexec.exe /i Viewer.msi /qn /norestart /L*v Viewer.log",
+          "hint": "Append the logging options inside quotes.",
+          "explanation": "The command specifies a detailed log."
+        },
+        "realPractice": "Create a command worksheet from a vendor guide for an approved test MSI. Verify log directory exists before any VM execution."
+      },
+      "questions": [
+        {
+          "prompt": "Does /qn also suppress every required reboot?",
+          "options": [
+            "Yes",
+            "No",
+            "Only on laptops"
+          ],
+          "answer": 1,
+          "explanation": "UI and reboot controls differ."
+        },
+        {
+          "prompt": "Who defines arbitrary EXE switches?",
+          "options": [
+            "Intune",
+            "PowerShell",
+            "Vendor"
+          ],
+          "answer": 2,
+          "explanation": "Vendor setup semantics vary."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Verify source and arguments",
+      "goal": "Inspect signature and version before building command.",
+      "teaching": [
+        {
+          "heading": "Identity before automation",
+          "paragraphs": [
+            "An unexpected publisher or changed hash can reveal a different package than the one approved. A valid Authenticode result alone does not establish trust for your use; inspect the expected publisher and compare SHA-256 with a trusted reference when available. A digest identifies bytes, not authorization. Some approved files may have no embedded signature, which requires separate trusted evidence."
+          ]
+        },
+        {
+          "heading": "Quote once, deliberately",
+          "paragraphs": [
+            "Shell quoting is a common cause of file-not-found errors. Arguments must survive PowerShell parsing and native command parsing. Keep native executable path separate from its argument string; use quotes around source and log paths with spaces. Never evaluate text from a registry value or downloaded document as code."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Verify source and arguments — mental model",
+        "items": [
+          {
+            "label": "Vendor reference",
+            "detail": "Expected bytes and signer"
+          },
+          {
+            "label": "Local file",
+            "detail": "Signature and hash"
+          },
+          {
+            "label": "Command",
+            "detail": "Explicit executable and arguments"
+          },
+          {
+            "label": "VM",
+            "detail": "Verify unattended result"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect a fictional payload without executing it.",
+        "steps": [
+          {
+            "command": "Get-AuthenticodeSignature 'C:\\Lab\\Viewer.msi' | Select-Object Status",
+            "output": "Status\n------\nValid",
+            "instruction": "Check signature status.",
+            "explanation": "Signature validity is one check."
+          },
+          {
+            "command": "(Get-AuthenticodeSignature 'C:\\Lab\\Viewer.msi').SignerCertificate.Subject",
+            "output": "CN=Contoso Lab Signing",
+            "instruction": "Inspect signer subject.",
+            "explanation": "Match it against the trusted vendor reference."
+          }
+        ],
+        "challenge": {
+          "prompt": "Compute SHA256 for the fixture using Get-FileHash and -Algorithm SHA256.",
+          "command": "Get-FileHash 'C:\\Lab\\Viewer.msi' -Algorithm SHA256",
+          "output": "Algorithm Hash\n--------- ----\nSHA256    8A56E310E09BE89B38570B6B2A39D7DAE9F9686C13770AADD472F97BE7E19862",
+          "hint": "Use Get-FileHash and algorithm name.",
+          "explanation": "Compare digest with approved reference."
+        },
+        "realPractice": "On your VM, inspect the signature/hash of an existing trusted installer. Do not execute an unknown payload."
+      },
+      "questions": [
+        {
+          "prompt": "Is a valid signature the whole authorization decision?",
+          "options": [
+            "Yes",
+            "No, validate publisher and approved source",
+            "Only if the hash is long"
+          ],
+          "answer": 1,
+          "explanation": "Signature status does not prove your organization approved this content."
+        },
+        {
+          "prompt": "What does a hash establish by comparison?",
+          "options": [
+            "Matching bytes",
+            "Correct license automatically",
+            "No restart needed"
+          ],
+          "answer": 0,
+          "explanation": "A digest identifies content."
+        }
+      ],
+      "sourceIndexes": [
+        2
+      ]
+    },
+    {
+      "title": "Return codes and pilot validation",
+      "goal": "Read native installer outcomes without masking success or failure.",
+      "teaching": [
+        {
+          "heading": "Preserve the original result",
+          "paragraphs": [
+            "After a native command, $LASTEXITCODE contains its process exit code; after Start-Process -Wait -PassThru, inspect the returned process object's ExitCode. A successful PowerShell last statement can hide an installer failure if the wrapper returns 0 regardless. A native nonzero result is not necessarily a terminating PowerShell exception."
+          ]
+        },
+        {
+          "heading": "Interpret per installer",
+          "paragraphs": [
+            "For MSI, 0 means success, 3010 means success but restart required, 1641 indicates a restart was initiated, and 1618 indicates another installation is in progress. Map installer-specific outcomes in your deployment policy. Do not relabel unknown codes as success. Validate silently in an isolated pilot, with install, detection, reboot and uninstall all exercised."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Return codes and pilot validation — mental model",
+        "items": [
+          {
+            "label": "Process",
+            "detail": "Wait for completion"
+          },
+          {
+            "label": "Raw exit",
+            "detail": "Save immediately"
+          },
+          {
+            "label": "Mapping",
+            "detail": "Success, retry, reboot or failure"
+          },
+          {
+            "label": "Pilot",
+            "detail": "Check actual state"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Interpret two fictional MSI outcomes.",
+        "steps": [
+          {
+            "command": "$code = 3010; $code",
+            "output": "3010",
+            "instruction": "Capture simulated installer code.",
+            "explanation": "This is reboot-required success."
+          },
+          {
+            "command": "$code -eq 0",
+            "output": "False",
+            "instruction": "Check whether the result is exactly zero.",
+            "explanation": "Zero-only logic rejects valid reboot-required completion."
+          }
+        ],
+        "challenge": {
+          "prompt": "Test whether code 3010 is in the approved successful outcomes 0 and 3010.",
+          "command": "3010 -in @(0,3010)",
+          "output": "True",
+          "hint": "Use -in against the array.",
+          "explanation": "Success classification is separate from preserving restart semantics."
+        },
+        "realPractice": "Write a pilot return-code matrix for 0, 3010, 1641, 1618 and 1603. Confirm meanings in Microsoft Learn."
+      },
+      "questions": [
+        {
+          "prompt": "Which MSI code signals restart required?",
+          "options": [
+            "1603",
+            "3010",
+            "1618"
+          ],
+          "answer": 1,
+          "explanation": "3010 is success with restart required."
+        },
+        {
+          "prompt": "Should a wrapper always return 0?",
+          "options": [
+            "Yes",
+            "No",
+            "Only if log exists"
+          ],
+          "answer": 1,
+          "explanation": "Keep failure and reboot semantics visible."
+        }
+      ],
+      "sourceIndexes": [
+        3,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which argument suppresses MSI UI?",
+      "options": [
+        "/qn",
+        "/L*v",
+        "/x"
+      ],
+      "answer": 0,
+      "explanation": "/qn suppresses UI."
+    },
+    {
+      "prompt": "Before launching an arbitrary EXE, find what?",
+      "options": [
+        "A guessed /S switch",
+        "Official vendor command documentation",
+        "Its file icon"
+      ],
+      "answer": 1,
+      "explanation": "The switch is vendor-specific."
+    },
+    {
+      "prompt": "A signed package is signed by an unexpected publisher. Action?",
+      "options": [
+        "Deploy",
+        "Ignore publisher",
+        "Stop and verify approved source"
+      ],
+      "answer": 2,
+      "explanation": "Authorization must be checked."
+    },
+    {
+      "prompt": "What is MSI 1618?",
+      "options": [
+        "Another installation already running",
+        "Success",
+        "Disk always full"
+      ],
+      "answer": 0,
+      "explanation": "Treat as a possible retry according to policy."
+    },
+    {
+      "prompt": "Which preserves reboot meaning?",
+      "options": [
+        "Converting 3010 to 0",
+        "Returning 3010 under configured soft-reboot mapping",
+        "Throwing for every nonzero code"
+      ],
+      "answer": 1,
+      "explanation": "Signal reboot requirement to management."
+    }
+  ]
+}

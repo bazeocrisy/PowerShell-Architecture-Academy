@@ -1,0 +1,355 @@
+{
+  "number": 21,
+  "title": "How Windows applications install",
+  "summary": "Trace a setup package from source to installed evidence, then connect its lifecycle to Intune.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Windows Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/command-line-options",
+      "note": "MSI install, uninstall and verbose log arguments"
+    },
+    {
+      "title": "Prepare Win32 app content",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/create-win32-package",
+      "note": "Content Prep Tool and source folder"
+    },
+    {
+      "title": "Add and assign Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Installation intent, return codes, detection and dependencies"
+    },
+    {
+      "title": "Uninstall registry properties",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/uninstall-registry-key",
+      "note": "Registration entries for MSI apps"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Install is a state transition",
+      "goal": "Distinguish installation media, execution and installed evidence.",
+      "teaching": [
+        {
+          "heading": "The installer is not the application",
+          "paragraphs": [
+            "A download is simply a file or group of files. Launching it causes an installation engine to execute a plan: inspect prerequisites, copy binaries, register configuration and potentially start services or create shortcuts. The resulting files and registry values are the installed state. Keeping the original MSI in Downloads is not proof that its application is installed.",
+            "Installing a machine-wide app typically writes under protected folders and HKLM; a user-scoped app may write only to a profile and HKCU. A machine-wide install ordinarily needs sufficient permissions. Windows does not make every installer machine-wide just because you invoke it with PowerShell."
+          ]
+        },
+        {
+          "heading": "Four separate outcomes",
+          "paragraphs": [
+            "A correct package can fail to launch; a launched process can fail midway; a successful process can install a different edition than requested; a correct installation may still fail its detection rule. Treat each checkpoint separately. Never declare success just because a script reached its last line."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Install is a state transition — mental model",
+        "items": [
+          {
+            "label": "Source",
+            "detail": "Installer payload"
+          },
+          {
+            "label": "Execution",
+            "detail": "Installer engine and context"
+          },
+          {
+            "label": "Evidence",
+            "detail": "Installed target"
+          },
+          {
+            "label": "Validation",
+            "detail": "Version and functionality"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fictional Contoso Viewer installation has one source file and one installed file. These fixtures are preloaded; commands are simulated.",
+        "steps": [
+          {
+            "command": "Test-Path 'C:\\Lab\\Source\\Viewer.msi'",
+            "output": "True",
+            "instruction": "Check that the source is available.",
+            "explanation": "This proves only the package exists."
+          },
+          {
+            "command": "Test-Path 'C:\\Program Files\\Contoso\\Viewer.exe'",
+            "output": "True",
+            "instruction": "Check the installed executable.",
+            "explanation": "Now there is file evidence; version is still unknown."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the installed file's FileVersion using Get-Item and VersionInfo.",
+          "command": "(Get-Item 'C:\\Program Files\\Contoso\\Viewer.exe').VersionInfo.FileVersion",
+          "output": "2.4.0.0",
+          "hint": "Use parentheses around Get-Item.",
+          "explanation": "This reveals actual installed binary version."
+        },
+        "realPractice": "On a disposable VM, inspect an existing trusted app's known executable and its file properties; do not install anything yet."
+      },
+      "questions": [
+        {
+          "prompt": "Which proves installed state most directly?",
+          "options": [
+            "MSI in Downloads",
+            "Expected executable and version",
+            "Downloaded ZIP size"
+          ],
+          "answer": 1,
+          "explanation": "The actual installed binary is evidence, not source media."
+        },
+        {
+          "prompt": "Why does a user-scope app matter?",
+          "options": [
+            "Its files can be under the user's profile",
+            "All users always share HKCU",
+            "It has no version"
+          ],
+          "answer": 0,
+          "explanation": "Installation scope determines where evidence lives."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3
+      ]
+    },
+    {
+      "title": "The Win32 delivery pipeline",
+      "goal": "Connect local execution to packaging and service-managed installation.",
+      "teaching": [
+        {
+          "heading": "Content packaging and execution are different",
+          "paragraphs": [
+            "The Content Prep Tool takes a dedicated source directory and converts it into .intunewin content. It does not magically rewrite the installer into a silent installation or invent a detection rule. Put the wrapper, vendor media and only necessary support files together; keep the utility and output directory outside the source directory because its complete contents are packaged.",
+            "Intune requires a command line, install behavior, applicable requirements and a detection rule; requirements decide whether to attempt installation, while detection answers whether the desired app is already installed. Dependencies and assignment control delivery. The Intune Management Extension handles the client-side execution."
+          ]
+        },
+        {
+          "heading": "A reliable layout",
+          "paragraphs": [
+            "Separate source, staging output and logs. A wrapper launched by management software should resolve its payload relative to its own script location rather than assuming the current directory is predictable. Give each release its own read-only source folder for reproducibility."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "The Win32 delivery pipeline — mental model",
+        "items": [
+          {
+            "label": "Source folder",
+            "detail": "install.ps1 + Viewer.msi"
+          },
+          {
+            "label": "Content Prep Tool",
+            "detail": "Pack files without changing installer"
+          },
+          {
+            "label": "Intune / IME",
+            "detail": "Run configured command"
+          },
+          {
+            "label": "Detection",
+            "detail": "Evaluate installed state"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect a fictional package directory before packaging.",
+        "steps": [
+          {
+            "command": "Get-ChildItem 'C:\\Lab\\Source' | Select-Object Name",
+            "output": "Name\n----\ninstall.ps1\nViewer.msi",
+            "instruction": "List candidate payload.",
+            "explanation": "Only required media and wrapper belong here."
+          },
+          {
+            "command": "Test-Path 'C:\\Lab\\Output'",
+            "output": "True",
+            "instruction": "Check a separate output folder.",
+            "explanation": "Output is outside the source tree."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether the unwanted packaging utility is inside the source.",
+          "command": "Test-Path 'C:\\Lab\\Source\\IntuneWinAppUtil.exe'",
+          "output": "False",
+          "hint": "Use Test-Path on the utility filename inside Source.",
+          "explanation": "False confirms that specific tool won't be bundled."
+        },
+        "realPractice": "In a VM, create a dedicated empty source folder and separate output folder. Read Microsoft documentation for the prep tool; do not upload to any tenant."
+      },
+      "questions": [
+        {
+          "prompt": "What does .intunewin creation accomplish?",
+          "options": [
+            "Packages source content",
+            "Makes any setup unattended",
+            "Sets correct detection automatically"
+          ],
+          "answer": 0,
+          "explanation": "Packaging does not redesign installer behavior."
+        },
+        {
+          "prompt": "What decides whether an app should be attempted?",
+          "options": [
+            "The output directory",
+            "The uninstall log",
+            "Requirements"
+          ],
+          "answer": 2,
+          "explanation": "Requirements are applicability; detection checks installed state."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Verify what actually happened",
+      "goal": "Compare process outcome with durable evidence.",
+      "teaching": [
+        {
+          "heading": "Success has multiple dimensions",
+          "paragraphs": [
+            "A native installer returns an exit code. A zero code commonly means success, but the vendor defines the contract. Even MSI's successful reboot-required completion is not a zero code. Separate installer outcomes from detection: if installation reports success but expected evidence does not exist, the deployment is not yet trustworthy.",
+            "An enterprise deployment should be reproducible on a fresh system, on an already-installed version, and on an incorrect architecture or unsupported OS. Make a small test matrix. Check uninstall leaves the machine in the intended state and does not remove unrelated shared prerequisites."
+          ]
+        },
+        {
+          "heading": "A practical verification record",
+          "paragraphs": [
+            "Capture package version, signer, compatibility, exact install command, exit code, reboot status, detection evidence, uninstall command and logs. This is not bureaucracy: the next engineer can reproduce the result when you are not there. Later modules will teach each component in detail."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Verify what actually happened — mental model",
+        "items": [
+          {
+            "label": "Outcome",
+            "detail": "Installer return code"
+          },
+          {
+            "label": "Detection",
+            "detail": "Read expected state"
+          },
+          {
+            "label": "Test matrix",
+            "detail": "Fresh / existing / unsupported"
+          },
+          {
+            "label": "Record",
+            "detail": "Evidence and rollback"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Installer reports 0 but target file is older than requested (fixture).",
+        "steps": [
+          {
+            "command": "$exitCode = 0; $exitCode",
+            "output": "0",
+            "instruction": "Inspect the saved outcome.",
+            "explanation": "Zero is success per this specific fixture."
+          },
+          {
+            "command": "(Get-Item 'C:\\Program Files\\Contoso\\Viewer.exe').VersionInfo.FileVersion",
+            "output": "2.3.0.0",
+            "instruction": "Read the installed file version.",
+            "explanation": "The actual version is outdated."
+          }
+        ],
+        "challenge": {
+          "prompt": "Compare actual 2.3.0.0 to required 2.4.0.0 using [version] and -ge.",
+          "command": "[version]'2.3.0.0' -ge [version]'2.4.0.0'",
+          "output": "False",
+          "hint": "Cast both operands to [version].",
+          "explanation": "Installation success is not sufficient for version compliance."
+        },
+        "realPractice": "Create a test matrix on paper for three fictional PCs: fresh, prior version and unsupported architecture."
+      },
+      "questions": [
+        {
+          "prompt": "What do code 0 and old version together establish?",
+          "options": [
+            "Deployment fully verified",
+            "Execution succeeded but desired state not verified",
+            "No process ran"
+          ],
+          "answer": 1,
+          "explanation": "Return code and detection are distinct."
+        },
+        {
+          "prompt": "Which is an appropriate test case?",
+          "options": [
+            "Only a clean device",
+            "Only a device already correct",
+            "Fresh, old-version and unsupported devices"
+          ],
+          "answer": 2,
+          "explanation": "The matrix covers diverse installation states."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which is the right delivery sequence?",
+      "options": [
+        "Detection → download → package creation",
+        "Source → package → execute → verify",
+        "Upload → delete source → skip checks"
+      ],
+      "answer": 1,
+      "explanation": "Each step has independent state."
+    },
+    {
+      "prompt": "Should the prep executable reside inside Source?",
+      "options": [
+        "No, keep it separate",
+        "Yes, required for every deployment",
+        "Only when unsigned"
+      ],
+      "answer": 0,
+      "explanation": "Otherwise it can become unintended content."
+    },
+    {
+      "prompt": "An HKCU-only install launched as SYSTEM may affect whom?",
+      "options": [
+        "Every user automatically",
+        "No user profile",
+        "The SYSTEM context, not the signed-in user's HKCU"
+      ],
+      "answer": 2,
+      "explanation": "User registry hives follow the executing identity."
+    },
+    {
+      "prompt": "What should the test record include?",
+      "options": [
+        "Only application name",
+        "Exact commands, results, detection, reboot status and logs",
+        "Only the package size"
+      ],
+      "answer": 1,
+      "explanation": "This supports repeatability."
+    },
+    {
+      "prompt": "Is a source MSI present sufficient evidence?",
+      "options": [
+        "Yes",
+        "No",
+        "Only if its size is large"
+      ],
+      "answer": 1,
+      "explanation": "Source presence is not installed state."
+    }
+  ]
+}

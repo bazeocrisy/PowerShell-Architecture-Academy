@@ -1,0 +1,355 @@
+{
+  "number": 14,
+  "title": "System32, SysWOW64 and Sysnative",
+  "summary": "Learn why Windows folder names are counterintuitive and how to target the intended executables.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "File system redirector",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/winprog64/file-system-redirector",
+      "note": "System32, SysWOW64 and the Sysnative alias."
+    },
+    {
+      "title": "Environment.Is64BitOperatingSystem",
+      "url": "https://learn.microsoft.com/en-us/dotnet/api/system.environment.is64bitoperatingsystem?view=netframework-4.8",
+      "note": "Read the operating-system bitness."
+    },
+    {
+      "title": "Environment.Is64BitProcess",
+      "url": "https://learn.microsoft.com/en-us/dotnet/api/system.environment.is64bitprocess",
+      "note": "Read the current process bitness."
+    },
+    {
+      "title": "Environment variables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_variables",
+      "note": "Scope and environment provider."
+    }
+  ],
+  "sections": [
+    {
+      "title": "System32 and SysWOW64",
+      "goal": "Explain native versus 32-bit system binaries on x64 Windows.",
+      "teaching": [
+        {
+          "heading": "The name is historical",
+          "paragraphs": [
+            "On a 64-bit x64 Windows installation, System32 is the directory for native 64-bit system components. SysWOW64 stores 32-bit x86 counterparts. This naming remained for compatibility with existing software. Neither directory is a suggested destination for custom application files or your own package logs. Use vendor-supported installation paths and keep Windows-managed components intact.",
+            "When a 32-bit x86 application opens many System32 paths, Windows transparently redirects access to SysWOW64. The textual path presented by your script may still say System32 even when the actual file resolved by the OS comes from the 32-bit directory. Microsoft documents exceptions to redirection; not every child directory is handled the same way."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "Use the current process bitness to interpret evidence. A native x64 shell sees native system resources using System32, while a 32-bit shell accesses redirected locations where applicable. Test both views in a VM if your deployment can run under either. Do not manually replace system binaries or disable filesystem redirection in an installer wrapper."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: System32 and SysWOW64",
+        "items": [
+          {
+            "label": "64-bit caller → System32",
+            "detail": "Native x64 component"
+          },
+          {
+            "label": "32-bit caller → System32",
+            "detail": "Often redirected to SysWOW64"
+          },
+          {
+            "label": "SysWOW64",
+            "detail": "32-bit x86 system component"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect paths in a fictional native 64-bit shell.",
+        "steps": [
+          {
+            "command": "[Environment]::Is64BitProcess",
+            "output": "True",
+            "instruction": "Identify the caller bitness.",
+            "explanation": "A native x64 shell sees the native System32 view."
+          },
+          {
+            "command": "Join-Path $env:SystemRoot \"System32\"",
+            "output": "C:\\Windows\\System32",
+            "instruction": "Construct the native system directory text.",
+            "explanation": "Joining a path produces a string; it does not prove what binary is loaded."
+          }
+        ],
+        "challenge": {
+          "prompt": "Construct the path to the 32-bit system directory using Join-Path.",
+          "command": "Join-Path $env:SystemRoot \"SysWOW64\"",
+          "output": "C:\\Windows\\SysWOW64",
+          "hint": "Change the child directory to SysWOW64.",
+          "explanation": "On this x64 exercise device the directory contains 32-bit components."
+        },
+        "realPractice": "In a personal VM, compare folder names and current shell bitness without writing to either folder."
+      },
+      "questions": [
+        {
+          "prompt": "On x64 Windows, which normally contains native 64-bit components?",
+          "options": [
+            "ProgramData",
+            "System32",
+            "SysWOW64"
+          ],
+          "answer": 1,
+          "explanation": "System32 retains its historical name."
+        },
+        {
+          "prompt": "Does a string containing System32 alone prove its resolved architecture?",
+          "options": [
+            "No",
+            "Always 32-bit",
+            "Always 64-bit"
+          ],
+          "answer": 0,
+          "explanation": "The caller context and redirector affect actual resolution."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Sysnative and the 32-bit caller",
+      "goal": "Use the virtual alias appropriately.",
+      "teaching": [
+        {
+          "heading": "A special route, not a physical folder",
+          "paragraphs": [
+            "Microsoft provides the Sysnative alias to let a 32-bit process reach the native system directory on 64-bit Windows without disabling WOW64 filesystem redirection. For example, a 32-bit management process can launch native Windows PowerShell by addressing its executable under Sysnative. This alias is not a normal folder on disk and is not available to a native 64-bit caller.",
+            "A robust wrapper checks whether the OS is 64-bit and the caller process is 32-bit before choosing Sysnative. Otherwise it uses the appropriate usual System32 path. The actual native architecture might be ARM64 on an ARM device; Sysnative does not mean AMD64 specifically. Test the resulting executable path and verify the intended shell before making any production change."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "Consider a Win32 package installer that invokes powershell.exe by name. The architecture and path resolution depend on the parent context and search rules. Build the explicit trusted executable path when native bitness is required and document why. Separate selecting the path from launching anything; this simulation only reads or constructs paths."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Sysnative and the 32-bit caller",
+        "items": [
+          {
+            "label": "32-bit caller",
+            "detail": "Needs native system executable"
+          },
+          {
+            "label": "Sysnative",
+            "detail": "Virtual alias bypasses routine redirection"
+          },
+          {
+            "label": "System32",
+            "detail": "Actual native target"
+          },
+          {
+            "label": "64-bit caller",
+            "detail": "Uses System32 directly"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Switch to a fictional 32-bit shell on x64 Windows.",
+        "steps": [
+          {
+            "command": "[Environment]::Is64BitProcess",
+            "output": "False",
+            "instruction": "Confirm the process is 32-bit.",
+            "explanation": "This context can use Sysnative on the supported 64-bit OS."
+          },
+          {
+            "command": "Test-Path (Join-Path $env:SystemRoot \"Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe\")",
+            "output": "True",
+            "instruction": "Test the native-shell alias path.",
+            "explanation": "A path test reads accessibility; Sysnative is an alias for this caller."
+          }
+        ],
+        "challenge": {
+          "prompt": "Construct, without launching, the native PowerShell executable path for this 32-bit caller.",
+          "command": "Join-Path $env:SystemRoot \"Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe\"",
+          "output": "C:\\Windows\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "hint": "Use the same child path as the Test-Path step.",
+          "explanation": "The constructed string identifies the native target through the alias."
+        },
+        "realPractice": "Compare path accessibility under two shell bitnesses in a personal x64 VM if available."
+      },
+      "questions": [
+        {
+          "prompt": "Which process can use the Sysnative alias here?",
+          "options": [
+            "Only a kernel driver",
+            "Every 64-bit caller",
+            "32-bit caller on 64-bit Windows"
+          ],
+          "answer": 2,
+          "explanation": "Sysnative exists for the redirected caller."
+        },
+        {
+          "prompt": "Does Sysnative exist as a normal physical folder?",
+          "options": [
+            "Only on Pro",
+            "No",
+            "Yes"
+          ],
+          "answer": 1,
+          "explanation": "It is a virtual alias."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Choose and verify executable paths",
+      "goal": "Design predictable conditional selection of a trusted binary.",
+      "teaching": [
+        {
+          "heading": "Make path choice explicit",
+          "paragraphs": [
+            "PowerShell supports conditions and expressions that calculate a path before doing anything with it. Use a variable to hold the chosen directory, then use Join-Path to append the child executable. This approach is easier to audit than repeating literal paths throughout a script. It also avoids assuming that Windows is installed on C:.",
+            "For this lab, the condition checks that Windows is 64-bit and the calling process is not 64-bit. If both conditions hold, choose Sysnative; otherwise choose System32. This solves the stated x64 Windows exercise, not every architecture and installer scenario. Verify executable availability, supported platform and actual process bitness when you execute real code."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "A detection failure may originate from a different system executable than expected. First log the calling bitness and selected executable path; then verify the launched process identity. If the product needs native PowerShell, this information supports a reproducible troubleshooting record. Avoid changing the PATH or copying Windows binaries into a package to force resolution."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Choose and verify executable paths",
+        "items": [
+          {
+            "label": "Inspect",
+            "detail": "OS and process bitness"
+          },
+          {
+            "label": "Branch",
+            "detail": "Sysnative only when appropriate"
+          },
+          {
+            "label": "Construct",
+            "detail": "Join-Path"
+          },
+          {
+            "label": "Verify",
+            "detail": "Test-Path and actual process evidence"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Build a read-only path selection for the mixed-bitness fixture.",
+        "steps": [
+          {
+            "command": "if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) { \"Sysnative\" } else { \"System32\" }",
+            "output": "Sysnative",
+            "instruction": "Evaluate the directory choice.",
+            "explanation": "Both conditions hold in this 32-bit caller fixture."
+          },
+          {
+            "command": "$dir = if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) { \"Sysnative\" } else { \"System32\" }; Join-Path $env:SystemRoot $dir",
+            "output": "C:\\Windows\\Sysnative",
+            "instruction": "Store and resolve the selected directory.",
+            "explanation": "Assignment captures the string and Join-Path joins it to the Windows root."
+          }
+        ],
+        "challenge": {
+          "prompt": "Use the same conditional and append the native cmd executable with Join-Path.",
+          "command": "$dir = if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) { \"Sysnative\" } else { \"System32\" }; Join-Path $env:SystemRoot \"$dir\\cmd.exe\"",
+          "output": "C:\\Windows\\Sysnative\\cmd.exe",
+          "hint": "Append cmd.exe inside the double-quoted child string.",
+          "explanation": "The command constructs a path but does not execute cmd.exe."
+        },
+        "realPractice": "Run the conditional in a personal VM and inspect the selected path only."
+      },
+      "questions": [
+        {
+          "prompt": "What should a native 64-bit caller choose for native system binaries?",
+          "options": [
+            "System32",
+            "Always Sysnative",
+            "SysWOW64"
+          ],
+          "answer": 0,
+          "explanation": "Sysnative is not intended for native callers."
+        },
+        {
+          "prompt": "What does Join-Path perform?",
+          "options": [
+            "Constructs a provider-aware path",
+            "Starts the executable",
+            "Verifies a digital signature"
+          ],
+          "answer": 0,
+          "explanation": "Construction is separate from launch."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "What directory holds 32-bit x86 system files on x64 Windows?",
+      "options": [
+        "ProgramData",
+        "System32",
+        "SysWOW64"
+      ],
+      "answer": 2,
+      "explanation": "Compatibility components are stored in SysWOW64."
+    },
+    {
+      "prompt": "Why is System32 not inherently 32-bit?",
+      "options": [
+        "The path name is historical",
+        "It is always a registry key",
+        "It depends on license"
+      ],
+      "answer": 0,
+      "explanation": "The native directory kept the older name."
+    },
+    {
+      "prompt": "What alias accesses native binaries from an x86 WOW64 caller?",
+      "options": [
+        "AppData",
+        "SysWOW64",
+        "Sysnative"
+      ],
+      "answer": 2,
+      "explanation": "Sysnative bypasses routine redirection for the caller."
+    },
+    {
+      "prompt": "What should a wrapper log to diagnose wrong executable resolution?",
+      "options": [
+        "Only total disk capacity",
+        "Only the user wallpaper",
+        "OS/process bitness and resolved path"
+      ],
+      "answer": 2,
+      "explanation": "Context and path evidence identify wrong tool selection."
+    },
+    {
+      "prompt": "What must happen before assuming a path can launch an executable?",
+      "options": [
+        "Modify System32",
+        "Validate availability and context",
+        "Rename the file"
+      ],
+      "answer": 1,
+      "explanation": "Constructing a string does not verify availability."
+    }
+  ]
+}

@@ -1,0 +1,351 @@
+{
+  "number": 33,
+  "title": "Exit codes and output streams",
+  "summary": "Translate process outcomes, separate streams, and satisfy the correct automation contract.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Automatic variables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_automatic_variables",
+      "note": "LASTEXITCODE and ?."
+    },
+    {
+      "title": "Output streams",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_output_streams",
+      "note": "PowerShell streams 1–6."
+    },
+    {
+      "title": "Win32 app deployment",
+      "url": "https://learn.microsoft.com/intune/app-management/deployment/add-win32",
+      "note": "Default return-code mapping and detection contract."
+    },
+    {
+      "title": "Remediations",
+      "url": "https://learn.microsoft.com/intune/device-management/tools/deploy-remediations",
+      "note": "Detection exit 1 triggers remediation."
+    }
+  ],
+  "sections": [
+    {
+      "title": "The numeric outcome",
+      "goal": "Interpret native exit codes and preserve them immediately.",
+      "teaching": [
+        {
+          "heading": "Three separate concepts",
+          "paragraphs": [
+            "A native command returns an integer to its parent process when it exits. $LASTEXITCODE stores the result of the previous native program or PowerShell script that set it. $? is a Boolean for the most recent command, so later commands can replace it. A PowerShell cmdlet does not generally update LASTEXITCODE, making old values misleading if you read it without first running a native command."
+          ]
+        },
+        {
+          "heading": "Installer-specific outcomes",
+          "paragraphs": [
+            "MSI commonly returns 0 for success, 3010 for successful completion requiring restart, and 1641 if a restart was initiated. A busy Windows Installer can return 1618. Intune has configurable categories such as success, soft reboot, hard reboot, retry and failed. Do not blindly convert 3010 into failure or assume every EXE shares MSI semantics. Consult the vendor contract and your assigned return-code mapping."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Result flow",
+        "items": [
+          {
+            "label": "Native program",
+            "detail": "Returns integer"
+          },
+          {
+            "label": "$LASTEXITCODE",
+            "detail": "Capture immediately"
+          },
+          {
+            "label": "Mapping",
+            "detail": "Vendor-specific meaning"
+          },
+          {
+            "label": "Orchestrator",
+            "detail": "Success / retry / reboot / failure"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Run harmless simulated cmd.exe exits.",
+        "steps": [
+          {
+            "command": "cmd.exe /c exit 5; $LASTEXITCODE",
+            "output": "5",
+            "instruction": "Read the native result.",
+            "explanation": "The child returned 5 intentionally."
+          },
+          {
+            "command": "cmd.exe /c exit 0; $ok = $?; $ok",
+            "output": "True",
+            "instruction": "Capture Boolean status immediately.",
+            "explanation": "Zero indicates native success and $? becomes true."
+          }
+        ],
+        "challenge": {
+          "prompt": "Run cmd.exe with exit 3010, save $LASTEXITCODE in $code and display it.",
+          "command": "cmd.exe /c exit 3010; $code = $LASTEXITCODE; $code",
+          "output": "3010",
+          "hint": "Use the numeric automatic variable, not $?.",
+          "explanation": "Preserving the code allows reboot-aware handling."
+        },
+        "realPractice": "Run only the supplied cmd.exe exit examples on your VM. No installer or reboot is executed."
+      },
+      "questions": [
+        {
+          "prompt": "Which variable stores a native integer result?",
+          "options": [
+            "$?",
+            "$PSHOME",
+            "$LASTEXITCODE"
+          ],
+          "answer": 2,
+          "explanation": "LASTEXITCODE is numeric; $? is Boolean."
+        },
+        {
+          "prompt": "What does typical MSI 3010 imply?",
+          "options": [
+            "Permission denied.",
+            "Success with restart required.",
+            "App absence proven."
+          ],
+          "answer": 1,
+          "explanation": "The mapping reflects a pending restart."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Streams as separate channels",
+      "goal": "Keep success output distinct from errors and diagnostics.",
+      "teaching": [
+        {
+          "heading": "PowerShell has more than two streams",
+          "paragraphs": [
+            "Stream 1 carries successful objects, stream 2 errors, stream 3 warnings, stream 4 verbose messages, stream 5 debug messages, and stream 6 information. Progress reporting is not redirectable as an ordinary stream. Native stdout typically maps to success output, and stderr is routed as error output; behavior depends on engine and redirection. Write-Output emits data, while Write-Error records an error and Write-Verbose is intended for optional diagnostics."
+          ]
+        },
+        {
+          "heading": "Redirection is not error handling",
+          "paragraphs": [
+            "2>&1 merges error records into success output. This is useful for interactive troubleshooting, but can pollute machine-readable data. A detection script should emit only the deliberate positive detection signal when its condition is satisfied. Logs should go to a suitable file rather than adding accidental success-stream objects. Do not confuse a printed word with actual exit status."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Output channels",
+        "items": [
+          {
+            "label": "1",
+            "detail": "Success data"
+          },
+          {
+            "label": "2",
+            "detail": "Errors"
+          },
+          {
+            "label": "3–6",
+            "detail": "Warning, verbose, debug, information"
+          },
+          {
+            "label": "Exit",
+            "detail": "Separate process status"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare data count and diagnostic output.",
+        "steps": [
+          {
+            "command": "$result = Write-Output \"Detected\"; $result",
+            "output": "Detected",
+            "instruction": "Assign a success-stream value.",
+            "explanation": "The assignment captures data returned from stream 1."
+          },
+          {
+            "command": "@(Write-Warning \"Check version\").Count",
+            "output": "WARNING: Check version\n0",
+            "instruction": "Run the warning command inside an array subexpression. Count the success-stream objects.",
+            "explanation": "Write-Warning writes stream 3, not the success stream, so the array captures zero data objects while the warning remains visible."
+          }
+        ],
+        "challenge": {
+          "prompt": "Merge a deliberately generated non-terminating error into stream 1 and count the returned objects.",
+          "command": "$result = Write-Error \"lab\" 2>&1; @($result).Count",
+          "output": "1",
+          "hint": "Use 2>&1 to redirect the error record.",
+          "explanation": "The merged collection now contains one error record; do not confuse it with success data."
+        },
+        "realPractice": "Try the same examples in Windows PowerShell 5.1 and PowerShell 7; observe formatting differences."
+      },
+      "questions": [
+        {
+          "prompt": "Which stream is normally used for pipeline data?",
+          "options": [
+            "1",
+            "2",
+            "5"
+          ],
+          "answer": 0,
+          "explanation": "Success output carries pipeline objects."
+        },
+        {
+          "prompt": "What does 2>&1 do?",
+          "options": [
+            "Changes errors into successful operations.",
+            "Reboots the computer.",
+            "Merges error output into success output."
+          ],
+          "answer": 2,
+          "explanation": "It redirects a channel; it does not repair failure."
+        }
+      ],
+      "sourceIndexes": [
+        1
+      ]
+    },
+    {
+      "title": "Intune detection versus remediation",
+      "goal": "Apply the correct script result contract for each feature.",
+      "teaching": [
+        {
+          "heading": "App detection",
+          "paragraphs": [
+            "A custom Win32 detection script signals detected when it exits 0 and emits a string to stdout. If it exits nonzero or emits no stdout, it does not meet the positive detection contract; the script must avoid stderr because Intune treats stderr as not detected. Evaluate actual intended evidence, such as a version threshold. Logging to success stream before evaluating state is dangerous: exit 0 plus that text can falsely signal installed."
+          ]
+        },
+        {
+          "heading": "Remediations are a different workflow",
+          "paragraphs": [
+            "The Remediations detection script uses exit 1 to indicate an issue that should trigger its paired remediation. Exit 0 indicates no issue to fix. These semantics are not interchangeable with app detection. Record an inability to inspect separately and test both healthy and unhealthy fixture states; avoid claiming a successful detection just because a script itself ran."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Comparison",
+        "items": [
+          {
+            "label": "Win32 detected",
+            "detail": "Exit 0 + deliberate stdout; no stderr"
+          },
+          {
+            "label": "Win32 not detected",
+            "detail": "No positive signal"
+          },
+          {
+            "label": "Remediations issue",
+            "detail": "Exit 1 requests repair"
+          },
+          {
+            "label": "Remediations healthy",
+            "detail": "Exit 0"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Represent outcomes without ending the interactive shell.",
+        "steps": [
+          {
+            "command": "$installed = $true; if ($installed) { \"Detected\"; $code = 0 } else { $code = 1 }; $code",
+            "output": "Detected\n0",
+            "instruction": "Inspect the positive Win32 detection pathway.",
+            "explanation": "The lab prints the proposed code instead of exiting."
+          },
+          {
+            "command": "$healthy = $false; if ($healthy) { $code = 0 } else { $code = 1 }; $code",
+            "output": "1",
+            "instruction": "Inspect a Remediations issue result.",
+            "explanation": "Exit 1 would request remediation."
+          }
+        ],
+        "challenge": {
+          "prompt": "Set $installed false, write Detected only if true, and print the proposed code afterward.",
+          "command": "$installed = $false; if ($installed) { \"Detected\"; $code = 0 } else { $code = 1 }; $code",
+          "output": "1",
+          "hint": "Use the same branch pattern with a false fixture.",
+          "explanation": "There is no success marker in the false branch."
+        },
+        "realPractice": "In standalone VM script files, use exit $code at the outer boundary. Run each with a separate PowerShell process and inspect its status. Do not assign anything in a work tenant."
+      },
+      "questions": [
+        {
+          "prompt": "What signals positive custom Win32 detection?",
+          "options": [
+            "Exit 1 and no text.",
+            "Exit 0 plus stdout string and no stderr.",
+            "A successful transcript."
+          ],
+          "answer": 1,
+          "explanation": "Detection combines exit status and intentional output."
+        },
+        {
+          "prompt": "What triggers paired Remediations repair?",
+          "options": [
+            "Detection always prints a warning.",
+            "Detection exits 0.",
+            "Detection exits 1."
+          ],
+          "answer": 2,
+          "explanation": "Remediations uses its own issue contract."
+        }
+      ],
+      "sourceIndexes": [
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A successful native program is followed by a successful Get-Item. Which variable is safest if stored immediately after the native command?",
+      "options": [
+        "The later $?",
+        "$Error.Count",
+        "$LASTEXITCODE"
+      ],
+      "answer": 2,
+      "explanation": "Preserve the native result at its source."
+    },
+    {
+      "prompt": "Which typical MSI result indicates restart required?",
+      "options": [
+        "1618",
+        "3010",
+        "5"
+      ],
+      "answer": 1,
+      "explanation": "3010 is success with reboot required."
+    },
+    {
+      "prompt": "Why avoid indiscriminate Write-Output in an app detection script?",
+      "options": [
+        "It may accidentally create a detection signal.",
+        "Output cannot be read.",
+        "It always closes the shell."
+      ],
+      "answer": 0,
+      "explanation": "Positive detection includes stdout."
+    },
+    {
+      "prompt": "How does stderr affect Win32 custom detection?",
+      "options": [
+        "It proves installed.",
+        "It maps to soft reboot.",
+        "It prevents positive detection even with stdout and exit 0."
+      ],
+      "answer": 2,
+      "explanation": "Keep diagnostics off stderr for successful detection."
+    },
+    {
+      "prompt": "The Remediations check finds a targeted issue. Which exit requests repair?",
+      "options": [
+        "0",
+        "1",
+        "3010"
+      ],
+      "answer": 1,
+      "explanation": "Exit 1 is the issue signal."
+    }
+  ]
+}

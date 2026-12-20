@@ -1,0 +1,356 @@
+{
+  "number": 12,
+  "title": "Kernel, processes, and threads",
+  "summary": "Understand running programs, Windows protection boundaries, and process evidence for troubleshooting.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "User mode and kernel mode",
+      "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/gettingstarted/user-mode-and-kernel-mode",
+      "note": "Windows protection boundaries and failure impact."
+    },
+    {
+      "title": "Get-Process",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-process?view=powershell-5.1",
+      "note": "Read process information."
+    },
+    {
+      "title": "Introduction to thread objects",
+      "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/introduction-to-thread-objects",
+      "note": "Thread scheduling concepts."
+    },
+    {
+      "title": "Threads and processes",
+      "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/threads-and-processes",
+      "note": "Distinguish debugging contexts."
+    }
+  ],
+  "sections": [
+    {
+      "title": "User mode and kernel mode",
+      "goal": "Explain why user-mode activity is isolated from privileged system code.",
+      "teaching": [
+        {
+          "heading": "Protection boundaries",
+          "paragraphs": [
+            "Windows executes code in different processor privilege modes. Applications ordinarily run in user mode with restricted access to memory and devices. A process owns an address space and resources. When the application needs privileged work, it requests it through Windows interfaces. The OS validates requests and manages transitions to kernel mode; ordinary PowerShell cmdlets do not transform your script into kernel code.",
+            "Kernel-mode components include the core OS and many drivers. They manage essential resources and execute with much greater privileges. A fault in a user-mode process generally affects that process; a severe kernel fault may crash the whole system. Some drivers can run in user mode. Running PowerShell as an administrator increases access rights but does not make the script itself kernel-mode code."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "For packaging, this distinction is important when a product installs a driver. Driver installation is not merely copying an executable. It involves supported installation mechanisms, security checks and vendor-specific requirements. A normal process list cannot prove a driver is loaded or healthy. Always look for the artifact appropriate to the layer."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: User mode and kernel mode",
+        "items": [
+          {
+            "label": "Application",
+            "detail": "User-mode code"
+          },
+          {
+            "label": "OS API",
+            "detail": "Requests for services"
+          },
+          {
+            "label": "Kernel / drivers",
+            "detail": "Privileged work"
+          },
+          {
+            "label": "Hardware",
+            "detail": "Controlled resources"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect your shell and the Windows System process (simulated).",
+        "steps": [
+          {
+            "command": "Get-Process -Id $PID | Select-Object ProcessName, Id",
+            "output": "ProcessName Id\n----------- --\npowershell  4820",
+            "instruction": "Identify the PowerShell process using its automatic PID variable.",
+            "explanation": "PID is the identifier for the current shell process."
+          },
+          {
+            "command": "Get-Process -Name System | Select-Object ProcessName, Id",
+            "output": "ProcessName Id\n----------- --\nSystem       4",
+            "instruction": "Inspect the System process identifier.",
+            "explanation": "It represents system activity; the presence of this process is not a full kernel health report."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the current shell PID without a cmdlet.",
+          "command": "$PID",
+          "output": "4820",
+          "hint": "The automatic variable begins with $.",
+          "explanation": "The integer is specific to the running shell."
+        },
+        "realPractice": "Compare Task Manager Details with Get-Process in a personal VM; do not terminate system processes."
+      },
+      "questions": [
+        {
+          "prompt": "Does an elevated PowerShell script execute in kernel mode?",
+          "options": [
+            "No",
+            "Always",
+            "Only when using Get-Process"
+          ],
+          "answer": 0,
+          "explanation": "Elevation changes the security token, not processor mode."
+        },
+        {
+          "prompt": "Which fault can destabilize the entire system?",
+          "options": [
+            "A missing shortcut",
+            "Kernel-mode driver failure",
+            "A normal app window closing"
+          ],
+          "answer": 1,
+          "explanation": "Kernel components have privileged access."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Process vs thread",
+      "goal": "Interpret process IDs, thread counts and application lifetimes.",
+      "teaching": [
+        {
+          "heading": "A process is a container; threads execute",
+          "paragraphs": [
+            "A binary stored on disk is passive. Starting the binary creates a running instance called a process. This instance includes memory, handles and security information. A thread is an execution path inside it. Multiple threads can cooperate inside one process; Windows schedules runnable threads onto processors. One application can launch several processes, and many processes can have the same executable name.",
+            "Get-Process returns Process objects, not merely strings. The Id property identifies a process while it exists; IDs can be reused after termination. The Threads member contains thread objects, and Count gives the number currently observed. A thread count alone does not indicate good or poor performance. CPU time, responsiveness, logs and workload context matter."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "When an installer launches a child process, the initial process may exit while the actual installation continues. A script that checks only for one process name or its disappearance can race ahead prematurely. Later modules teach waiting correctly and interpreting exit codes. For now, learn to distinguish a currently running process from durable installation evidence."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Process vs thread",
+        "items": [
+          {
+            "label": "Disk executable",
+            "detail": "Program file"
+          },
+          {
+            "label": "Process",
+            "detail": "Running instance with PID"
+          },
+          {
+            "label": "Thread A",
+            "detail": "Execution path"
+          },
+          {
+            "label": "Thread B",
+            "detail": "Another execution path"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Find the running Explorer and inspect thread counts.",
+        "steps": [
+          {
+            "command": "Get-Process -Name explorer | Select-Object ProcessName, Id",
+            "output": "ProcessName Id\n----------- --\nexplorer    2016",
+            "instruction": "Identify Explorer instances.",
+            "explanation": "A name can match multiple processes."
+          },
+          {
+            "command": "(Get-Process -Id $PID).Threads.Count",
+            "output": "18",
+            "instruction": "Count the shell process threads.",
+            "explanation": "Threads is a collection; Count returns its current size."
+          }
+        ],
+        "challenge": {
+          "prompt": "Return the name alone for the process with PID 2016.",
+          "command": "(Get-Process -Id 2016).ProcessName",
+          "output": "explorer",
+          "hint": "Select the ProcessName property with dot notation.",
+          "explanation": "The ID selects an instance rather than all processes sharing a name."
+        },
+        "realPractice": "Run Get-Process -Id $PID in a VM; open another shell and compare the PIDs. Values vary."
+      },
+      "questions": [
+        {
+          "prompt": "What does a PID identify?",
+          "options": [
+            "A permanently unique program",
+            "A currently running process instance",
+            "A file version"
+          ],
+          "answer": 1,
+          "explanation": "Windows may reuse PID values later."
+        },
+        {
+          "prompt": "What does a thread do?",
+          "options": [
+            "Executes instructions within a process",
+            "Stores OS build information",
+            "Represents an installed MSI"
+          ],
+          "answer": 0,
+          "explanation": "A process can host multiple threads."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Read evidence without disrupting Windows",
+      "goal": "Use snapshots of processes to make diagnostic decisions.",
+      "teaching": [
+        {
+          "heading": "Observation is not remediation",
+          "paragraphs": [
+            "PowerShell can retrieve process data without modifying running software. Select-Object makes evidence readable, and filtering narrows the result set. The CPU property generally represents cumulative processor time consumed by a process, not instantaneous utilization percentage. WorkingSet64 is the currently observed amount of physical memory resident for the process; it is not the entire virtual address space and can change rapidly.",
+            "Choose diagnostic commands deliberately. Reading a process snapshot is low impact compared with Stop-Process, which can interrupt installation, cause data loss or terminate work being performed. Do not interpret an empty result as proof an app is absent: the app might be installed but closed, running under another name, or visible only with appropriate permissions."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "In enterprise troubleshooting, record time, process name, PID, parent relationship where needed, installer log and context. If a process appears unexpectedly, decide whether to wait or escalate based on the supported installation method, not a guess. The simulated output is a snapshot from a fictional device and should be used to practice interpreting properties, not to establish performance thresholds."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Read evidence without disrupting Windows",
+        "items": [
+          {
+            "label": "Snapshot",
+            "detail": "Read processes"
+          },
+          {
+            "label": "Evidence",
+            "detail": "PID, CPU time, working set"
+          },
+          {
+            "label": "Interpret",
+            "detail": "Correlate with logs"
+          },
+          {
+            "label": "Decision",
+            "detail": "Investigate before changing"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read shell memory and CPU evidence.",
+        "steps": [
+          {
+            "command": "Get-Process -Id $PID | Select-Object ProcessName, CPU",
+            "output": "ProcessName CPU\n----------- ---\npowershell  1.42",
+            "instruction": "Inspect cumulative CPU time.",
+            "explanation": "CPU is processor time in seconds, not a percentage."
+          },
+          {
+            "command": "(Get-Process -Id $PID).WorkingSet64",
+            "output": "98566144",
+            "instruction": "Read working set bytes.",
+            "explanation": "The result changes as memory residency changes."
+          }
+        ],
+        "challenge": {
+          "prompt": "Select the PID and working set bytes of the current process.",
+          "command": "Get-Process -Id $PID | Select-Object Id, WorkingSet64",
+          "output": "  Id WorkingSet64\n  -- ------------\n4820     98566144",
+          "hint": "Use Select-Object Id, WorkingSet64.",
+          "explanation": "A targeted snapshot records two relevant properties."
+        },
+        "realPractice": "Read your own shell values twice; explain why values can vary. Do not use Stop-Process in this lab."
+      },
+      "questions": [
+        {
+          "prompt": "If an application has no running process, what can you conclude?",
+          "options": [
+            "It is not observed running at that moment",
+            "It is certainly uninstalled",
+            "All its files are corrupt"
+          ],
+          "answer": 0,
+          "explanation": "Installation and runtime are separate states."
+        },
+        {
+          "prompt": "CPU property 1.42 means what?",
+          "options": [
+            "1.42 percent current CPU",
+            "1.42 GB memory",
+            "About 1.42 seconds cumulative CPU time"
+          ],
+          "answer": 2,
+          "explanation": "CPU is elapsed processor time, not instantaneous utilization."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which normal application mode is PowerShell running in?",
+      "options": [
+        "Kernel mode",
+        "User mode",
+        "Firmware mode"
+      ],
+      "answer": 1,
+      "explanation": "PowerShell is a user-mode application."
+    },
+    {
+      "prompt": "What does $PID refer to?",
+      "options": [
+        "Current thread ID",
+        "Windows build",
+        "Current PowerShell process ID"
+      ],
+      "answer": 2,
+      "explanation": "The automatic variable identifies this session process."
+    },
+    {
+      "prompt": "One executable name appears several times. Why?",
+      "options": [
+        "Several process instances may exist",
+        "The registry is always corrupt",
+        "The file must be missing"
+      ],
+      "answer": 0,
+      "explanation": "Process names do not uniquely identify instances."
+    },
+    {
+      "prompt": "A wrapper exits but installation activity continues. What is plausible?",
+      "options": [
+        "A child process is still working",
+        "The OS must reboot immediately",
+        "All files must be installed"
+      ],
+      "answer": 0,
+      "explanation": "Process trees and timing matter."
+    },
+    {
+      "prompt": "What is the safest first action for unfamiliar installer activity?",
+      "options": [
+        "Delete executable files",
+        "Read process and log evidence",
+        "Terminate all matching names"
+      ],
+      "answer": 1,
+      "explanation": "Observation precedes remediation."
+    }
+  ]
+}

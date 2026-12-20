@@ -1,0 +1,350 @@
+{
+  "number": 34,
+  "title": "Structured logs and transcripts",
+  "summary": "Build readable, time-correlated evidence for install and detection scripts.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Get-Date",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-date",
+      "note": "Timestamp formatting."
+    },
+    {
+      "title": "Add-Content",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/add-content",
+      "note": "Append text to a file."
+    },
+    {
+      "title": "Start-Transcript",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.host/start-transcript",
+      "note": "Capture session interaction."
+    },
+    {
+      "title": "Stop-Transcript",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.host/stop-transcript",
+      "note": "Close an active transcript."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Log fields and time correlation",
+      "goal": "Create actionable timestamps and status records.",
+      "teaching": [
+        {
+          "heading": "Logs are an evidence trail",
+          "paragraphs": [
+            "A useful log records when, what, where, and outcome. Include a timestamp with time zone or use UTC, operation name, severity, package identity or version, and numeric result. Assigning a correlation ID for an install attempt helps distinguish concurrent or repeated attempts. A UTC timestamp helps compare logs across endpoints and service time zones. Avoid collecting unnecessary usernames, credentials, or private file paths."
+          ]
+        },
+        {
+          "heading": "PowerShell datetime values",
+          "paragraphs": [
+            "Get-Date returns a DateTime object unless a format is requested. (Get-Date).ToUniversalTime().ToString(\"o\") converts to UTC and formats a round-trip ISO representation; the trailing Z marks UTC. Use date objects for comparisons, text for transport. A readable message can use interpolation and $(...) for nested expressions. Decide the timestamp convention once and apply it consistently."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "A useful event",
+        "items": [
+          {
+            "label": "Timestamp",
+            "detail": "UTC ISO format"
+          },
+          {
+            "label": "Severity",
+            "detail": "INFO / WARN / ERROR"
+          },
+          {
+            "label": "Operation",
+            "detail": "Install Example 2.0"
+          },
+          {
+            "label": "Outcome",
+            "detail": "Exit 3010; restart required"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture date is December 19, 2026 at 13:00 UTC.",
+        "steps": [
+          {
+            "command": "(Get-Date).ToUniversalTime().ToString(\"o\")",
+            "output": "2026-12-19T13:00:00.0000000Z",
+            "instruction": "Display a UTC round-trip timestamp.",
+            "explanation": "This includes time and UTC indicator."
+          },
+          {
+            "command": "$package = \"Example\"; $code = 3010; \"INFO Package=$package Exit=$code\"",
+            "output": "INFO Package=Example Exit=3010",
+            "instruction": "Add package identity and numeric code.",
+            "explanation": "An event preserves context rather than only a word like success."
+          }
+        ],
+        "challenge": {
+          "prompt": "Build a WARN line containing version 2.0 and exit 1618.",
+          "command": "$version = \"2.0\"; $code = 1618; \"WARN Version=$version Exit=$code\"",
+          "output": "WARN Version=2.0 Exit=1618",
+          "hint": "Use two variables in one interpolated string.",
+          "explanation": "This retains the version and outcome needed for triage."
+        },
+        "realPractice": "Compare your local date output to UTC in a VM and note offset differences. Use fictional data only."
+      },
+      "questions": [
+        {
+          "prompt": "Why choose UTC for correlation?",
+          "options": [
+            "It removes the need for timestamps.",
+            "It prevents installation failure.",
+            "Different time zones become comparable."
+          ],
+          "answer": 2,
+          "explanation": "A common clock convention assists timeline reconstruction."
+        },
+        {
+          "prompt": "What should be omitted from ordinary deployment logs?",
+          "options": [
+            "Exit code.",
+            "Passwords and sensitive tokens.",
+            "Operation type."
+          ],
+          "answer": 1,
+          "explanation": "Logs should not leak credentials."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Write a persistent log",
+      "goal": "Append events to a dedicated writable location.",
+      "teaching": [
+        {
+          "heading": "Persistence and ownership",
+          "paragraphs": [
+            "Add-Content appends values rather than replacing a file. Use a dedicated logs directory, with access controlled for the identity running your wrapper. A machine-context install may use an approved folder under ProgramData; a user-context process may need a user-writable folder. The working directory is not automatically a durable location because package caches can be deleted."
+          ]
+        },
+        {
+          "heading": "Log writer reliability",
+          "paragraphs": [
+            "Validate the directory separately, create it deliberately if needed, then use -LiteralPath to avoid unintended wildcard interpretation. If the log cannot be written, record the failure through an appropriate alternative diagnostic path; do not accidentally report the install as successful. Choose encoding explicitly, particularly when mixing Windows PowerShell and PowerShell 7, whose text defaults differ. Rotate large logs rather than allowing indefinite growth."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Persistent log path",
+        "items": [
+          {
+            "label": "Approved directory",
+            "detail": "Writable by expected identity"
+          },
+          {
+            "label": "Add-Content",
+            "detail": "Append event line"
+          },
+          {
+            "label": "Exit status",
+            "detail": "Kept independent"
+          },
+          {
+            "label": "Retention",
+            "detail": "Rotate and restrict access"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "C:\\Lab\\Logs exists; install.log begins empty.",
+        "steps": [
+          {
+            "command": "Add-Content -LiteralPath C:\\Lab\\Logs\\install.log -Value \"INFO start\" -Encoding UTF8; Get-Content C:\\Lab\\Logs\\install.log",
+            "output": "INFO start",
+            "instruction": "Append the first event and read it.",
+            "explanation": "The file now holds the beginning of the attempt."
+          },
+          {
+            "command": "Add-Content -LiteralPath C:\\Lab\\Logs\\install.log -Value \"INFO exit=0\" -Encoding UTF8; Get-Content C:\\Lab\\Logs\\install.log",
+            "output": "INFO start\nINFO exit=0",
+            "instruction": "Append completion rather than replacing the log.",
+            "explanation": "Both records remain in chronological order."
+          }
+        ],
+        "challenge": {
+          "prompt": "Append WARN restart required to the same log, then read the last line.",
+          "command": "Add-Content -LiteralPath C:\\Lab\\Logs\\install.log -Value \"WARN restart required\" -Encoding UTF8; Get-Content C:\\Lab\\Logs\\install.log -Tail 1",
+          "output": "WARN restart required",
+          "hint": "Use Add-Content and Get-Content -Tail 1.",
+          "explanation": "The latest record is retrieved without discarding previous entries."
+        },
+        "realPractice": "In a disposable VM, use a new temp folder and a new file. Do not modify enterprise-controlled logs."
+      },
+      "questions": [
+        {
+          "prompt": "Which command appends text?",
+          "options": [
+            "Add-Content",
+            "Set-Content",
+            "Remove-Item"
+          ],
+          "answer": 0,
+          "explanation": "Add-Content retains existing text."
+        },
+        {
+          "prompt": "Why avoid a temporary installer cache as the only log location?",
+          "options": [
+            "It always runs as admin.",
+            "It forces UTF-8.",
+            "The cache may be cleaned after deployment."
+          ],
+          "answer": 2,
+          "explanation": "Logs should survive package cleanup."
+        }
+      ],
+      "sourceIndexes": [
+        1
+      ]
+    },
+    {
+      "title": "Transcript and targeted logging",
+      "goal": "Choose the right logging technique and cleanup.",
+      "teaching": [
+        {
+          "heading": "A transcript captures interaction",
+          "paragraphs": [
+            "Start-Transcript records session activity and console-visible output in a text file, including metadata. Stop-Transcript closes the recording. It is useful for a controlled practice session and for script troubleshooting, but cannot always capture every host or file-redirection detail and is not the same as a vendor-native setup log. Do not assume a transcript is a structured machine-readable event stream."
+          ]
+        },
+        {
+          "heading": "A layered evidence strategy",
+          "paragraphs": [
+            "For an MSI install, keep its verbose setup log, the wrapper’s explicitly formatted events, and relevant Intune client logs in mind. Start a transcript only if permitted and if the log location is safe. Pair a successfully started transcript with Stop-Transcript in a finally block. The transcript may contain secret commands and output; restrict access, retention, and sharing. Never transcript a session where credentials are entered casually."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Logging layers",
+        "items": [
+          {
+            "label": "Wrapper log",
+            "detail": "Decision, code and version"
+          },
+          {
+            "label": "Setup log",
+            "detail": "Installer internal details"
+          },
+          {
+            "label": "Transcript",
+            "detail": "Visible PowerShell interaction"
+          },
+          {
+            "label": "Intune log",
+            "detail": "Agent orchestration"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "C:\\Lab\\Logs is available.",
+        "steps": [
+          {
+            "command": "Start-Transcript -Path C:\\Lab\\Logs\\session.txt",
+            "output": "Transcript started, output file is C:\\Lab\\Logs\\session.txt",
+            "instruction": "Begin a transcript.",
+            "explanation": "Session activity is recorded at this path."
+          },
+          {
+            "command": "Write-Output \"Lab event\"; Stop-Transcript",
+            "output": "Lab event\nTranscript stopped, output file is C:\\Lab\\Logs\\session.txt",
+            "instruction": "Emit a harmless event and stop recording.",
+            "explanation": "Closing finalizes the transcript."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the transcript and search for the fictional Lab event.",
+          "command": "Select-String -Path C:\\Lab\\Logs\\session.txt -Pattern \"Lab event\"",
+          "output": "C:\\Lab\\Logs\\session.txt:18:Lab event",
+          "hint": "Search with Select-String and a literal pattern.",
+          "explanation": "A transcript can provide context for selected events; exact line number varies."
+        },
+        "realPractice": "In a fresh VM PowerShell window, start a transcript under a temporary folder, emit a fictional line, stop it, inspect the text. No secrets."
+      },
+      "questions": [
+        {
+          "prompt": "What does Start-Transcript primarily capture?",
+          "options": [
+            "All installer internal operations.",
+            "PowerShell session interaction and visible output.",
+            "Every network packet."
+          ],
+          "answer": 1,
+          "explanation": "Transcript scope is not installer-internal tracing."
+        },
+        {
+          "prompt": "Where should a started transcript normally be stopped in a wrapper?",
+          "options": [
+            "Finally, after success or failure.",
+            "Only when deployment succeeds.",
+            "Never."
+          ],
+          "answer": 0,
+          "explanation": "Cleanup should occur on both paths."
+        }
+      ],
+      "sourceIndexes": [
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "What makes an ISO UTC timestamp helpful?",
+      "options": [
+        "It changes device time.",
+        "Cross-zone event ordering.",
+        "It confirms app detection."
+      ],
+      "answer": 1,
+      "explanation": "All events use a common basis."
+    },
+    {
+      "prompt": "Why include package/version and exit code?",
+      "options": [
+        "They make the log encrypted.",
+        "They replace verification.",
+        "They explain which attempt produced the result."
+      ],
+      "answer": 2,
+      "explanation": "Context is necessary to interpret results."
+    },
+    {
+      "prompt": "Which command preserves prior log lines?",
+      "options": [
+        "Add-Content",
+        "Set-Content",
+        "Clear-Content"
+      ],
+      "answer": 0,
+      "explanation": "Appending preserves history."
+    },
+    {
+      "prompt": "What is the best use of a transcript?",
+      "options": [
+        "Replace MSI verbose logs in all cases.",
+        "Supplement targeted logging with recorded session interaction.",
+        "Store secrets."
+      ],
+      "answer": 1,
+      "explanation": "Transcripts and vendor logs serve different purposes."
+    },
+    {
+      "prompt": "A transcript may contain sensitive data. What should you do?",
+      "options": [
+        "Post publicly.",
+        "Ignore confidentiality.",
+        "Limit access and retention; redact before sharing."
+      ],
+      "answer": 2,
+      "explanation": "Treat logs as potentially sensitive artifacts."
+    }
+  ]
+}

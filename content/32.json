@@ -1,0 +1,346 @@
+{
+  "number": 32,
+  "title": "Start-Process and process control",
+  "summary": "Launch a child program, wait for completion, pass arguments safely, and inspect the process result.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Start-Process",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/start-process",
+      "note": "FilePath, ArgumentList, Wait, PassThru and redirects."
+    },
+    {
+      "title": "Automatic variables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_automatic_variables",
+      "note": "Native calls and LASTEXITCODE."
+    },
+    {
+      "title": "Win32 app deployment",
+      "url": "https://learn.microsoft.com/intune/app-management/deployment/add-win32",
+      "note": "Install commands and result interpretation."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Parent and child processes",
+      "goal": "Understand asynchronous launch versus completion.",
+      "teaching": [
+        {
+          "heading": "A launch is not an install",
+          "paragraphs": [
+            "An installer launched from PowerShell runs as a separate process. The parent can continue running before its child finishes. If a script checks installed files immediately after launching, detection could fail merely because the installer is still working. Likewise a script can terminate successfully while an actual setup fails seconds later."
+          ]
+        },
+        {
+          "heading": "Wait and PassThru",
+          "paragraphs": [
+            "Start-Process normally emits no process object. Add -PassThru to obtain a System.Diagnostics.Process object with fields such as Id and ExitCode. Add -Wait to block until the process and its descendants exit on Windows. The ExitCode becomes meaningful once the returned process has exited; detached installers that delegate work may require additional vendor-specific validation. Always verify the final app state independent of a zero code."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Launch timeline",
+        "items": [
+          {
+            "label": "Parent",
+            "detail": "Start-Process"
+          },
+          {
+            "label": "Child",
+            "detail": "Executes command"
+          },
+          {
+            "label": "-Wait",
+            "detail": "Parent resumes after completion"
+          },
+          {
+            "label": "-PassThru",
+            "detail": "Process object supplies result"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Use harmless cmd.exe /c exit in simulated Windows.",
+        "steps": [
+          {
+            "command": "$p = Start-Process -FilePath cmd.exe -ArgumentList \"/c exit 0\" -Wait -PassThru; $p.ExitCode",
+            "output": "0",
+            "instruction": "Wait and read the returned object.",
+            "explanation": "The process has completed; the number is its exit code."
+          },
+          {
+            "command": "$p = Start-Process -FilePath cmd.exe -ArgumentList \"/c exit 5\" -Wait -PassThru; $p.ExitCode",
+            "output": "5",
+            "instruction": "Launch a harmless child which exits 5.",
+            "explanation": "PowerShell launches successfully even though child result is nonzero."
+          }
+        ],
+        "challenge": {
+          "prompt": "Use Start-Process to wait for cmd.exe to exit 7, then print ExitCode.",
+          "command": "$p = Start-Process -FilePath cmd.exe -ArgumentList \"/c exit 7\" -Wait -PassThru; $p.ExitCode",
+          "output": "7",
+          "hint": "Use -Wait -PassThru and read $p.ExitCode.",
+          "explanation": "Capture the return value from the process, not launch status."
+        },
+        "realPractice": "On a personal Windows VM, run these exact cmd.exe exit commands; they do not install anything."
+      },
+      "questions": [
+        {
+          "prompt": "Which pair permits waiting and reading the child exit code?",
+          "options": [
+            "-NoNewWindow -Verbose",
+            "-Wait -PassThru",
+            "-WhatIf -Confirm"
+          ],
+          "answer": 1,
+          "explanation": "Wait synchronizes, PassThru supplies the object."
+        },
+        {
+          "prompt": "Does successfully launching setup prove installation succeeded?",
+          "options": [
+            "Yes, always.",
+            "Only if the process is visible.",
+            "No; inspect completion and installed state."
+          ],
+          "answer": 2,
+          "explanation": "Creation of a child and its successful work differ."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Arguments, paths and context",
+      "goal": "Avoid common process invocation mistakes in packages.",
+      "teaching": [
+        {
+          "heading": "Separate executable from arguments",
+          "paragraphs": [
+            "FilePath identifies the executable; ArgumentList supplies the command line expected by that executable. Do not concatenate an executable and all switches into FilePath. Start-Process joins array elements into a string, so a path containing spaces needs embedded quote characters around the argument. A single quoted argument string with correctly escaped internal quotes is often easiest to audit. Different installers parse arguments differently; confirm syntax in vendor documentation."
+          ]
+        },
+        {
+          "heading": "Find the working files",
+          "paragraphs": [
+            "An Intune wrapper may run from a temporary staging folder. Use $PSScriptRoot inside a saved script to refer to its own folder. Join-Path constructs the sibling installer path; use an explicit working directory when the installer expects relative files. Do not rely on your interactive current directory or user profile. An installer running under SYSTEM inherits a different identity and environment from your personal test shell."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Command layout",
+        "items": [
+          {
+            "label": "FilePath",
+            "detail": "Executable only"
+          },
+          {
+            "label": "ArgumentList",
+            "detail": "Switches / quoted values"
+          },
+          {
+            "label": "WorkingDirectory",
+            "detail": "Explicit current directory"
+          },
+          {
+            "label": "Security context",
+            "detail": "Current token and environment"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The fictional package is under C:\\Lab Package.",
+        "steps": [
+          {
+            "command": "Join-Path \"C:\\Lab Package\" \"setup.exe\"",
+            "output": "C:\\Lab Package\\setup.exe",
+            "instruction": "Build the path safely.",
+            "explanation": "Join-Path separates path composition from launching."
+          },
+          {
+            "command": "$argsLine = \"/i `\"C:\\Lab Package\\Example.msi`\" /qn /norestart\"; $argsLine",
+            "output": "/i \"C:\\Lab Package\\Example.msi\" /qn /norestart",
+            "instruction": "Construct and inspect an argument line without running MSI.",
+            "explanation": "Backticks preserve inner double quotes in the string."
+          }
+        ],
+        "challenge": {
+          "prompt": "Build and print an MSI argument string for C:\\Lab Package\\Test.msi, using single-quoted outer text and double quotes around the path.",
+          "command": "$argsLine = '/i \"C:\\Lab Package\\Test.msi\" /qn /norestart'; $argsLine",
+          "output": "/i \"C:\\Lab Package\\Test.msi\" /qn /norestart",
+          "hint": "Single quotes outside preserve double quotes inside.",
+          "explanation": "A single argument string with embedded path quotes makes the intended command clear."
+        },
+        "realPractice": "Print the command and argument line first inside a disposable VM. Use a vendor-documented harmless test application only after confirming switches."
+      },
+      "questions": [
+        {
+          "prompt": "What belongs in FilePath?",
+          "options": [
+            "All switches and installer paths.",
+            "The log content.",
+            "Only the executable location."
+          ],
+          "answer": 2,
+          "explanation": "ArgumentList represents executable arguments."
+        },
+        {
+          "prompt": "What does $PSScriptRoot identify in a saved script?",
+          "options": [
+            "The containing script directory.",
+            "Always System32.",
+            "The user profile."
+          ],
+          "answer": 0,
+          "explanation": "The script directory is independent of current location."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Return codes and redirected output",
+      "goal": "Collect diagnostics without invoking actual setup.",
+      "teaching": [
+        {
+          "heading": "Record separate outputs",
+          "paragraphs": [
+            "Some command-line programs write normal information to stdout and diagnostic information to stderr. Start-Process can redirect each stream to a separate file with -RedirectStandardOutput and -RedirectStandardError. Use distinct paths. Logging stdout/stderr does not replace native installer logging, such as MSI verbose logs; some GUI installers produce little or no console output."
+          ]
+        },
+        {
+          "heading": "Keep child status intact",
+          "paragraphs": [
+            "A completed Process object gives ExitCode. Read it before running unrelated commands and preserve it as a variable. Many package wrappers return the vendor-documented value so Intune can distinguish success, retry, failure and restart outcomes. Do not infer result from a log that happens to contain the word success. Validate installed version or registry evidence after completion when appropriate."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Diagnostic outputs",
+        "items": [
+          {
+            "label": "stdout",
+            "detail": "Informational text"
+          },
+          {
+            "label": "stderr",
+            "detail": "Diagnostic text"
+          },
+          {
+            "label": "ExitCode",
+            "detail": "Numeric process result"
+          },
+          {
+            "label": "Detection",
+            "detail": "Actual installed state"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "C:\\Lab exists as a disposable fixture; cmd.exe writes harmless text.",
+        "steps": [
+          {
+            "command": "$p = Start-Process cmd.exe -ArgumentList \"/c echo hello\" -RedirectStandardOutput C:\\Lab\\out.txt -Wait -PassThru; Get-Content C:\\Lab\\out.txt",
+            "output": "hello",
+            "instruction": "Capture stdout to a file.",
+            "explanation": "Wait makes the completed output file available for reading."
+          },
+          {
+            "command": "$p = Start-Process cmd.exe -ArgumentList \"/c echo warning 1>&2\" -RedirectStandardError C:\\Lab\\err.txt -Wait -PassThru; Get-Content C:\\Lab\\err.txt",
+            "output": "warning",
+            "instruction": "Redirect stderr independently.",
+            "explanation": "The redirection inside cmd.exe produces stderr; PowerShell stores it separately."
+          }
+        ],
+        "challenge": {
+          "prompt": "Run cmd.exe with exit 2 and store the process code in $code, then display it.",
+          "command": "$p = Start-Process cmd.exe -ArgumentList \"/c exit 2\" -Wait -PassThru; $code = $p.ExitCode; $code",
+          "output": "2",
+          "hint": "Assign the returned process to $p and use its ExitCode.",
+          "explanation": "The numeric outcome can be mapped by the orchestrator."
+        },
+        "realPractice": "Create a scratch folder beneath your temp directory for redirected logs, and substitute its path. Do not overwrite existing logs."
+      },
+      "questions": [
+        {
+          "prompt": "Why keep stdout and stderr separate?",
+          "options": [
+            "They convey different kinds of output.",
+            "They are two exit codes.",
+            "It guarantees setup succeeded."
+          ],
+          "answer": 0,
+          "explanation": "Output streams are evidence, not the numeric result."
+        },
+        {
+          "prompt": "Which evidence confirms application installation?",
+          "options": [
+            "A child process ID alone.",
+            "A documented return code plus validated installed state.",
+            "A random log line."
+          ],
+          "answer": 1,
+          "explanation": "Launch and logging do not confirm installed state."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Without -Wait, what can happen?",
+      "options": [
+        "The child cannot start.",
+        "The wrapper resumes before setup completes.",
+        "The script always reboots."
+      ],
+      "answer": 1,
+      "explanation": "Asynchronous launch allows the parent to continue."
+    },
+    {
+      "prompt": "What object does -PassThru return?",
+      "options": [
+        "A serialized MSI manifest.",
+        "A registry key.",
+        "The process object."
+      ],
+      "answer": 2,
+      "explanation": "Its properties allow inspection."
+    },
+    {
+      "prompt": "How are spaces inside an installer argument handled?",
+      "options": [
+        "Preserve quotes around the path in the argument string.",
+        "Delete spaces from the filename.",
+        "Put all arguments inside FilePath."
+      ],
+      "answer": 0,
+      "explanation": "Installer parsing requires a single intact path."
+    },
+    {
+      "prompt": "The package uses a relative companion file. Which variable helps reference the saved script folder?",
+      "options": [
+        "$LASTEXITCODE",
+        "$Error",
+        "$PSScriptRoot"
+      ],
+      "answer": 2,
+      "explanation": "Use the script directory rather than assuming a working folder."
+    },
+    {
+      "prompt": "Which source determines accepted exit codes?",
+      "options": [
+        "The numeric length.",
+        "Vendor documentation and the configured Intune mapping.",
+        "The color of the text."
+      ],
+      "answer": 1,
+      "explanation": "Return-code meanings are contract-specific."
+    }
+  ]
+}

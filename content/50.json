@@ -1,0 +1,908 @@
+{
+  "number": 50,
+  "title": "Capstone: Windows application engineering",
+  "summary": "Apply PowerShell, Windows architecture, MSI packaging, Intune detection, logging and diagnosis to a full simulated application lifecycle. Final assessment and real-lab readiness rubric.",
+  "minutes": 100,
+  "sources": [
+    {
+      "title": "Prepare Win32 app content for Intune",
+      "url": "https://learn.microsoft.com/en-us/mem/intune-service/apps/apps-win32-prepare",
+      "note": "Package source folder and content preparation tool syntax."
+    },
+    {
+      "title": "Add, assign, and monitor a Win32 app",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Installation context, script architecture, detection contract, return-code categories and app configuration."
+    },
+    {
+      "title": "Windows Installer standard command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/desktop/msi/standard-installer-command-line-options",
+      "note": "MSI quiet installation, logging, restart and uninstall arguments."
+    },
+    {
+      "title": "Windows Installer error codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/error-codes",
+      "note": "Result meanings, including success, fatal errors and successful install requiring reboot."
+    },
+    {
+      "title": "Start-Process (Windows PowerShell 5.1)",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/start-process?view=powershell-5.1",
+      "note": "Wait for a child process, get its exit code and pass arguments."
+    },
+    {
+      "title": "Registry redirector",
+      "url": "https://learn.microsoft.com/en-us/windows/desktop/WinProg64/registry-redirector",
+      "note": "Separate logical registry views on WOW64."
+    },
+    {
+      "title": "RegistryKey.OpenBaseKey",
+      "url": "https://learn.microsoft.com/en-us/dotnet/api/microsoft.win32.registrykey.openbasekey",
+      "note": "Explicitly choose the registry hive and view."
+    },
+    {
+      "title": "Understand the Intune Management Extension",
+      "url": "https://learn.microsoft.com/en-us/intune/intune-service/apps/intune-management-extension",
+      "note": "IME and its log locations."
+    },
+    {
+      "title": "Troubleshoot Win32 apps",
+      "url": "https://learn.microsoft.com/en-ie/intune/app-management/deployment/troubleshoot-win32",
+      "note": "Client log correlation and Intune diagnosis."
+    },
+    {
+      "title": "Win32 app deployment flow",
+      "url": "https://learn.microsoft.com/en-us/troubleshoot/mem/intune/app-management/develop-deliver-working-win32-app-via-intune",
+      "note": "Policy, applicability, detection, content delivery, execution and reporting."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Design a deployment contract",
+      "goal": "Translate an application request into a verifiable package, installation plan and evidence checklist.",
+      "teaching": [
+        {
+          "heading": "Your fictional engineering assignment",
+          "paragraphs": [
+            "A company needs Acme Learning Viewer 2.4.0, an invented x64 desktop application, installed for all users on managed Windows 11 x64 devices. You own the package from initial intake through rollback. The requested state is version 2.4.0 or newer within the supported major version, machine-wide, with no automatic forced restart. The MSI is fictional, the paths are training paths, and no company systems or genuine installer are involved. Everything in the browser terminal is a fixed exercise; do not use these example product identifiers on a real endpoint.",
+            "Before writing PowerShell, define observable success: correct scope and architecture, correct application version, executable present, log retained, return code understood, and the deployment agent reporting detection. A package is an archive of payload and wrapper scripts, not a guarantee of a successful installation. An assignment communicates intent, not proof of state."
+          ]
+        },
+        {
+          "heading": "Source, packaging and script boundaries",
+          "paragraphs": [
+            "Obtain a real installer only from an approved publisher for an actual deployment; verify its expected signature and SHA-256 against independently trusted evidence. A hash alone only establishes that two byte sequences match. A valid signature establishes a verified signer and integrity under its trust policy, not that running software is appropriate. Preserve original binaries and version evidence. Keep your source folder clean: Viewer.msi, Install.ps1 and Uninstall.ps1. Keep the detection script separate for upload as the detection rule, and the tool and output directory outside Source. The content prep tool collects all source files and subdirectories, including ones you did not intend to ship.",
+            "The installer, uninstall wrapper and detection script have different contracts. Install transforms the machine into the desired state; uninstall reverses only approved application state; detection observes without changes. Write these separately before choosing any Intune setting. In a Windows test VM you can inspect the tool's help and file list, then package only a genuine authorized lab installer. Our simulated package command produces a synthetic filename; it creates no file in the browser."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Deployment boundary",
+        "items": [
+          {
+            "label": "Source",
+            "detail": "Viewer.msi + Install.ps1 + Uninstall.ps1"
+          },
+          {
+            "label": "Content preparation",
+            "detail": "External tool reads Source"
+          },
+          {
+            "label": "Output",
+            "detail": "One .intunewin outside Source"
+          },
+          {
+            "label": "Configuration",
+            "detail": "Upload separate Detect.ps1; target x64 SYSTEM"
+          },
+          {
+            "label": "Evidence",
+            "detail": "Return codes, logs and post-install state"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Training fixture: C:\\Lab\\Acme\\Source contains three fictional files. C:\\Lab\\Tools contains the prep tool; C:\\Lab\\Acme\\Output is outside Source.",
+        "steps": [
+          {
+            "command": "Get-ChildItem -LiteralPath C:\\Lab\\Acme\\Source | Select-Object Name",
+            "output": "Name\n----\nViewer.msi\nInstall.ps1\nUninstall.ps1",
+            "instruction": "Inspect precisely what the package will contain.",
+            "explanation": "List contents before packaging; stray files are a supply-chain and size risk."
+          },
+          {
+            "command": "Get-AuthenticodeSignature -FilePath C:\\Lab\\Acme\\Source\\Viewer.msi | Select-Object Status",
+            "output": "Status\n------\nValid",
+            "instruction": "Inspect the synthetic installer's signature status.",
+            "explanation": "Valid is only one gate: compare actual signer and trusted release information."
+          }
+        ],
+        "challenge": {
+          "prompt": "Use the prep tool to package Source, choose Viewer.msi as setup file, and write to Output. Type the full command using the displayed paths.",
+          "command": "& C:\\Lab\\Tools\\IntuneWinAppUtil.exe -c C:\\Lab\\Acme\\Source -s Viewer.msi -o C:\\Lab\\Acme\\Output",
+          "output": "[Simulated prep tool] Package created: C:\\Lab\\Acme\\Output\\Viewer.intunewin",
+          "hint": "The call operator & runs the tool. Its -c argument is Source, -s is Viewer.msi, -o is Output.",
+          "explanation": "Selecting the MSI identifies the setup file; the other two source scripts are still included."
+        },
+        "realPractice": "On an isolated Windows VM with a snapshot, create empty training folders. Use Get-ChildItem and Get-FileHash on a known harmless file. Compare a trusted expected hash. If you have an approved real lab installer, run the actual content prep tool only in the VM. Do not try to execute the fictional Viewer.msi."
+      },
+      "questions": [
+        {
+          "prompt": "Which folder should contain the content preparation tool?",
+          "options": [
+            "Inside Source",
+            "Outside Source",
+            "As a file inside the completed .intunewin"
+          ],
+          "answer": 1,
+          "explanation": "The tool recursively collects the specified source. Keep tooling and outputs separate."
+        },
+        {
+          "prompt": "What establishes installation success in this contract?",
+          "options": [
+            "Only app assignment",
+            "Only creation of .intunewin",
+            "Installer outcome plus independent detection and retained evidence"
+          ],
+          "answer": 2,
+          "explanation": "Packaging, delivery, execution and detected state are different facts."
+        },
+        {
+          "prompt": "Why compare a downloaded file hash with a trusted expected hash?",
+          "options": [
+            "To prove a file is automatically safe",
+            "To choose its registry view",
+            "To check byte integrity against a known release"
+          ],
+          "answer": 2,
+          "explanation": "Matching integrity evidence does not guarantee approved software or absence of harmful behavior."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Install under the correct identity and preserve outcomes",
+      "goal": "Explain and construct a synchronous, logged MSI install without losing the original process exit code.",
+      "teaching": [
+        {
+          "heading": "A wrapper is accountable for its child process",
+          "paragraphs": [
+            "A machine-wide install writes protected locations and runs using the system identity for this scenario. A successful run as your interactive administrator is not proof that it works under SYSTEM; mapped drives, profile paths and visible desktops differ. In the traditional Intune Win32 command-line flow, an unqualified powershell.exe launch is 32-bit. Microsoft documents Sysnative for invoking native 64-bit Windows PowerShell from that 32-bit launcher. Sysnative is a virtual alias for a WOW64 caller, so do not blindly use it when already in a 64-bit process. Our package targets x64 OS only. In Intune, use SYSTEM behavior and a native 64-bit install/detection design, and test the actual configured launcher.",
+            "Start-Process launches a program; -Wait waits before continuing and -PassThru returns the process object so the wrapper can read .ExitCode. Without these switches a script might announce success while its installer is still running. With native MSI installation, /i specifies the package, /qn suppresses UI, /norestart prevents MSI from forcing a restart, and /L*v enables verbose logging. The log directory must already exist. A quoted argument string is useful when source and log paths contain spaces."
+          ]
+        },
+        {
+          "heading": "Treat exit codes as data, not booleans",
+          "paragraphs": [
+            "A wrapper should report the actual result back to the orchestration layer. 0 indicates success; 3010 indicates success with reboot still necessary; 1641 indicates success with reboot already initiated. 1603 reports a fatal installation error. These are Windows Installer meanings, not universal meanings shared by every EXE. Intune maps configured return codes to categories including success, soft reboot, hard reboot, retry and failure. Our policy maps 3010 to soft reboot and preserves it rather than falsely converting it to 0. /norestart should not be interpreted as removal of a reboot requirement.",
+            "For a reusable production wrapper, construct paths from $PSScriptRoot and $env:ProgramData rather than assuming the caller's current directory. Create a controlled application log folder with appropriate access permissions, choose unique timestamps or identifiers, handle errors, and exit explicitly. Test the process launch failure separately from a child exit-code failure. Do not weaken execution policy, expose secrets, or force restart. Below, the simulation supplies an existing log directory and a fixed source path for clarity; the challenge practices one crucial wrapper behavior."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Install result chain",
+        "items": [
+          {
+            "label": "IME",
+            "detail": "Runs configured install command as SYSTEM"
+          },
+          {
+            "label": "PowerShell",
+            "detail": "Starts msiexec and waits"
+          },
+          {
+            "label": "MSI",
+            "detail": "Writes verbose log; exits 3010"
+          },
+          {
+            "label": "Wrapper",
+            "detail": "Returns 3010 unchanged"
+          },
+          {
+            "label": "Intune",
+            "detail": "Soft reboot policy; validates detection"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Simulated x64 Windows, native 64-bit Windows PowerShell, SYSTEM and existing C:\\ProgramData\\AcmeLab\\Logs folder. The fictional MSI returns 3010.",
+        "steps": [
+          {
+            "command": "[Environment]::Is64BitProcess",
+            "output": "True",
+            "instruction": "Check current script architecture.",
+            "explanation": "OS bitness and current PowerShell process bitness are separate facts."
+          },
+          {
+            "command": "$p = Start-Process -FilePath msiexec.exe -ArgumentList '/i \"C:\\Lab\\Acme\\Source\\Viewer.msi\" /qn /norestart /L*v \"C:\\ProgramData\\AcmeLab\\Logs\\Install.log\"' -Wait -PassThru; $p.ExitCode",
+            "output": "3010",
+            "instruction": "Wait for MSI and inspect the returned exit code.",
+            "explanation": "A successful operation can still need a reboot. This simulation does not execute msiexec."
+          }
+        ],
+        "challenge": {
+          "prompt": "The variable $p holds the finished MSI process with ExitCode 3010. Send that result back to the caller rather than replacing it with 0.",
+          "command": "exit $p.ExitCode",
+          "output": "[Simulated wrapper exit code] 3010",
+          "hint": "Use the exit keyword with the process object's ExitCode property.",
+          "explanation": "Intune receives the actual child result for its configured return-code interpretation."
+        },
+        "realPractice": "Use a disposable VM or regular PowerShell with a harmless process: $p = Start-Process -FilePath cmd.exe -ArgumentList '/c exit 7' -Wait -PassThru; $p.ExitCode. Expect 7. Do not run exit directly in your interactive shell unless you intend to close it. Never invoke the fictional MSI."
+      },
+      "questions": [
+        {
+          "prompt": "Which options make Start-Process return the completed process for exit-code inspection?",
+          "options": [
+            "-Verbose",
+            "-Wait -PassThru",
+            "-NoNewWindow alone"
+          ],
+          "answer": 1,
+          "explanation": "Wait finishes the child execution and PassThru returns its process object."
+        },
+        {
+          "prompt": "A real MSI returns 3010. How should a correctly configured wrapper handle it?",
+          "options": [
+            "Preserve 3010 and map to soft reboot",
+            "Always exit 0",
+            "Always reboot immediately"
+          ],
+          "answer": 0,
+          "explanation": "3010 is not generic failure: restart required following successful installation."
+        },
+        {
+          "prompt": "Why test both user and SYSTEM context?",
+          "options": [
+            "SYSTEM always runs all PowerShell scripts with no errors",
+            "Identity changes profile, permissions and accessible resources",
+            "SYSTEM guarantees all software is x64"
+          ],
+          "answer": 1,
+          "explanation": "Execution identity is part of the app contract, distinct from process bitness."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "codeExample": {
+        "title": "Install.ps1 — illustrative complete package wrapper",
+        "code": "# PERSONAL DISPOSABLE LAB ONLY — fictional MSI, do not deploy.\ntry {\n    if (-not [Environment]::Is64BitProcess) {\n        throw 'Expected native 64-bit PowerShell.'\n    }\n    $msi = Join-Path $PSScriptRoot 'Viewer.msi'\n    if (-not (Test-Path -LiteralPath $msi -PathType Leaf -ErrorAction Stop)) {\n        throw 'Approved MSI is missing.'\n    }\n    $logDir = Join-Path $env:ProgramData 'AcmeLab\\Logs'\n    New-Item -Path $logDir -ItemType Directory -Force -ErrorAction Stop | Out-Null\n    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'\n    $log = Join-Path $logDir \"Install-$stamp.log\"\n    $installer = Join-Path $env:SystemRoot 'System32\\msiexec.exe'\n    $arguments = '/i \"{0}\" /qn /norestart /L*v \"{1}\"' -f $msi, $log\n    $p = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru -ErrorAction Stop\n    Write-Output (\"MSI exit code: {0}; log: {1}\" -f $p.ExitCode, $log)\n    exit $p.ExitCode\n}\ncatch {\n    Write-Error -Message $_.Exception.Message -ErrorAction Continue\n    exit 1\n}",
+        "notes": [
+          {
+            "line": "try { ... } catch { ... }",
+            "explanation": "Separates script-level exceptions, such as missing source files or failure to launch, from a native installer's normal exit-code response."
+          },
+          {
+            "line": "if (-not [Environment]::Is64BitProcess)",
+            "explanation": "Confirms the current script host matches the x64 contract. This checks process architecture, not OS architecture; the application's architecture requirement must also be set."
+          },
+          {
+            "line": "$msi = Join-Path $PSScriptRoot 'Viewer.msi'",
+            "explanation": "Uses the directory containing the executing script, not its caller's arbitrary working directory. This assumes the approved fictional MSI is in that package directory."
+          },
+          {
+            "line": "Test-Path -LiteralPath $msi -PathType Leaf -ErrorAction Stop",
+            "explanation": "Verifies the exact path is a leaf (file); -LiteralPath avoids wildcard interpretation, -ErrorAction Stop allows catch to handle query errors."
+          },
+          {
+            "line": "$logDir = Join-Path $env:ProgramData 'AcmeLab\\Logs'",
+            "explanation": "Uses a machine-shared location rather than an interactive user's profile; the real directory must receive approved, restrictive permissions."
+          },
+          {
+            "line": "New-Item ... -ItemType Directory -Force ... | Out-Null",
+            "explanation": "Ensures the log folder exists; -Force is not privilege elevation, and Out-Null discards the returned directory object."
+          },
+          {
+            "line": "$stamp = Get-Date ...; $log = Join-Path ...",
+            "explanation": "Creates a timestamped log filename for each attempt rather than overwriting the same log. For concurrent execution, add a unique request identifier."
+          },
+          {
+            "line": "$installer = Join-Path $env:SystemRoot 'System32\\msiexec.exe'",
+            "explanation": "Selects native Windows Installer because this wrapper already requires a native host."
+          },
+          {
+            "line": "$arguments = '/i \"{0}\" /qn /norestart /L*v \"{1}\"' -f $msi, $log",
+            "explanation": "Constructs one native argument string; quoted placeholders accommodate spaces. /i installs, /qn is silent, /norestart suppresses automatic restart, /L*v requests verbose MSI logging."
+          },
+          {
+            "line": "Start-Process ... -Wait -PassThru -ErrorAction Stop",
+            "explanation": "Waits for the installer, returns a process object and lets launch errors reach catch."
+          },
+          {
+            "line": "Write-Output ...; exit $p.ExitCode",
+            "explanation": "Records the child exit code and the MSI log path; returns the actual code, including 3010. This output is not the custom detection stream."
+          },
+          {
+            "line": "catch: Write-Error ...; exit 1",
+            "explanation": "Records the script error separately and signals wrapper failure. Do not suppress or convert launch failures to successful 0."
+          },
+          {
+            "line": "Preconditions",
+            "explanation": "An approved installer, trusted publisher evidence, native x64 Windows PowerShell, SYSTEM context for this machine-wide scenario, and a controlled lab log directory are separate required deployment decisions. This is an illustrative script, not an actual installation."
+          }
+        ]
+      }
+    },
+    {
+      "title": "Detect the real installed state",
+      "goal": "Diagnose WOW64 registry view differences and use version-aware, read-only detection with the correct Intune output contract.",
+      "teaching": [
+        {
+          "heading": "Evidence is not the same as installation intent",
+          "paragraphs": [
+            "The fictional MSI records machine-wide version 2.4.0 at HKLM\\Software\\AcmeLab\\Viewer in the 64-bit logical registry view; Version is a string. Its executable is C:\\Program Files\\AcmeLab\\Viewer\\Viewer.exe. An older x86 release has a separate 32-bit view entry; that entry cannot establish that the x64 target is present. A registry provider query under a 32-bit shell may see a different logical view. On x64 clients choose native 64-bit detection, or use an explicit .NET Registry64 query with OpenBaseKey. Avoid assuming all registry areas are redirected; consult Microsoft's key-specific rules. The component here is an invented key, not an actual uninstall entry.",
+            "Detection should match the deployment contract: supported version, architecture, location and file existence as applicable. Here the acceptable range is >= 2.4.0 and < 3.0.0. A string comparison can sort '2.10' below '2.4'; cast validated values to [version] and compare numeric components. An invalid or missing version is not an installed match. Consider genuine publisher-specific evidence and independent verification; a stale registry key may survive deletion of a binary. Never query Win32_Product just to inventory applications because that provider can trigger Windows Installer consistency checks."
+          ]
+        },
+        {
+          "heading": "The custom detection contract",
+          "paragraphs": [
+            "A successful custom Intune Win32 detection script must exit 0, write nonempty standard output and emit no standard error. A nonzero exit means the desired app is not detected, and even a zero exit with text can fail detection if STDERR contains data. No magic text is required. A simple pattern is Write-Output 'Detected'; exit 0 only on a confirmed match, and exit 1 for absence. Keep debugging messages out of successful-output logic; codes for platform scripts and remediation scripts are not the same contract.",
+            "In production, use try/catch with -ErrorAction Stop on operations that need terminating behavior; handle missing keys and conversion exceptions deliberately. Query with a read-only script; avoid accidental writes from helper expressions. Be careful with PowerShell's output stream: an uncaptured expression can produce nonempty standard output by accident. Test 32-bit vs 64-bit, not-installed, unsupported version, damaged binary, and access-error cases in clean environments. The next lesson verifies rollback without ever mutating the detection script."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Four gates for this package",
+        "items": [
+          {
+            "label": "Registry view",
+            "detail": "Native 64-bit HKLM"
+          },
+          {
+            "label": "Version",
+            "detail": "2.4.0 ≤ installed < 3.0.0"
+          },
+          {
+            "label": "File",
+            "detail": "Viewer.exe exists"
+          },
+          {
+            "label": "Result",
+            "detail": "Detected + exit 0 + empty STDERR"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The fixture models Windows PowerShell in a native x64 process. Version 2.10.0 is in the supported x64 view; the executable exists. The 32-bit view contains only an older distinct package.",
+        "steps": [
+          {
+            "command": "Get-ItemPropertyValue -LiteralPath 'HKLM:\\Software\\AcmeLab\\Viewer' -Name Version",
+            "output": "2.10.0",
+            "instruction": "Inspect the actual version in this process's registry view.",
+            "explanation": "The native shell sees the x64 registry value for the invented app."
+          },
+          {
+            "command": "[version]'2.10.0' -ge [version]'2.4.0'",
+            "output": "True",
+            "instruction": "Use version-aware comparison rather than alphabetic string ordering.",
+            "explanation": "Numeric version parts distinguish 2.10 from 2.4 correctly."
+          }
+        ],
+        "challenge": {
+          "prompt": "Write a read-only detection script: retrieve Version, cast it, test the supported range and executable existence, output Detected then exit 0 only on match. On absence or error exit 1. Enter the full script shown by the hint.",
+          "command": "try { $v = [version](Get-ItemPropertyValue -LiteralPath 'HKLM:\\Software\\AcmeLab\\Viewer' -Name Version -ErrorAction Stop); if ($v -ge [version]'2.4.0' -and $v -lt [version]'3.0.0' -and (Test-Path -LiteralPath 'C:\\Program Files\\AcmeLab\\Viewer\\Viewer.exe' -PathType Leaf)) { Write-Output 'Detected'; exit 0 } } catch { exit 1 }; exit 1",
+          "output": "STDOUT: Detected\nSTDERR: (empty)\nExit code: 0",
+          "hint": "Use the following exact script in the simulated terminal: try { $v = [version](Get-ItemPropertyValue -LiteralPath 'HKLM:\\Software\\AcmeLab\\Viewer' -Name Version -ErrorAction Stop); if ($v -ge [version]'2.4.0' -and $v -lt [version]'3.0.0' -and (Test-Path -LiteralPath 'C:\\Program Files\\AcmeLab\\Viewer\\Viewer.exe' -PathType Leaf)) { Write-Output 'Detected'; exit 0 } } catch { exit 1 }; exit 1",
+          "explanation": "The success path provides all three detection signals, and the missing/invalid state fails closed."
+        },
+        "realPractice": "On an isolated VM, compare [Environment]::Is64BitProcess in native and x86 Windows PowerShell. Perform harmless read-only registry queries. Use custom objects to represent installed versions and test [version]'2.10.0' against [version]'2.4.0'. Do not write HKLM or delete application files to force a detection result."
+      },
+      "questions": [
+        {
+          "prompt": "Which version falls within the defined supported range?",
+          "options": [
+            "2.10.0",
+            "2.3.9",
+            "3.0.0"
+          ],
+          "answer": 0,
+          "explanation": "2.10 is numerically greater than 2.4, and its major version remains 2."
+        },
+        {
+          "prompt": "Detection returns 0 and writes Detected to STDOUT, but also emits an error to STDERR. What is the custom detection outcome?",
+          "options": [
+            "Detected",
+            "Not detected",
+            "Pending reboot"
+          ],
+          "answer": 1,
+          "explanation": "Any STDERR data causes this detection contract to fail."
+        },
+        {
+          "prompt": "What should detection do if the registry entry exists but the required executable is missing?",
+          "options": [
+            "Change the file path in the registry",
+            "Report not detected",
+            "Reinstall inside Detect.ps1"
+          ],
+          "answer": 1,
+          "explanation": "Detection observes the promised state; installation and remediation are separate operations."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        5,
+        6
+      ],
+      "codeExample": {
+        "title": "Detect.ps1 — explicit read-only detection",
+        "code": "# PERSONAL DISPOSABLE LAB ONLY — fictional application.\ntry {\n    if (-not [Environment]::Is64BitProcess) { exit 1 }\n    $key = 'HKLM:\\Software\\AcmeLab\\Viewer'\n    $exe = Join-Path $env:ProgramFiles 'AcmeLab\\Viewer\\Viewer.exe'\n    $value = Get-ItemPropertyValue -LiteralPath $key -Name Version -ErrorAction Stop\n    $installed = [version]$value\n    $minimum = [version]'2.4.0'\n    $maximumExclusive = [version]'3.0.0'\n    if ($installed -ge $minimum -and $installed -lt $maximumExclusive -and\n        (Test-Path -LiteralPath $exe -PathType Leaf -ErrorAction Stop)) {\n        Write-Output 'Detected'\n        exit 0\n    }\n    exit 1\n}\ncatch { exit 1 }",
+        "notes": [
+          {
+            "line": "if (-not [Environment]::Is64BitProcess) { exit 1 }",
+            "explanation": "Fails closed if the configured custom detection host is not native 64-bit. Intune's 32-bit setting must be off on eligible x64 Windows."
+          },
+          {
+            "line": "$key = 'HKLM:\\Software\\AcmeLab\\Viewer'",
+            "explanation": "A fictional machine-wide, vendor-specific key in the logical native registry view. The actual evidence path must be verified from a real application."
+          },
+          {
+            "line": "$exe = Join-Path $env:ProgramFiles ...",
+            "explanation": "Builds an expected file path from the environment appropriate to native x64 process architecture."
+          },
+          {
+            "line": "$value = Get-ItemPropertyValue ... -Name Version -ErrorAction Stop",
+            "explanation": "Reads exactly the named registry value; an absent key/value or read exception cannot accidentally produce a success output."
+          },
+          {
+            "line": "$installed = [version]$value",
+            "explanation": "Converts dotted numeric text to a Version object; invalid inputs cause an exception handled by catch."
+          },
+          {
+            "line": "$minimum ...; $maximumExclusive ...",
+            "explanation": "Defines the supported version range independently of the current installed state: at least 2.4.0 and below 3.0.0."
+          },
+          {
+            "line": "if (... -ge ... -lt ... -and (Test-Path ...))",
+            "explanation": "Requires all three conditions: minimum version, upper-bound policy and an actual executable file. No repair or write happens."
+          },
+          {
+            "line": "Write-Output 'Detected'; exit 0",
+            "explanation": "Emits data only when the checks validate a match. Intune recognizes nonempty STDOUT with exit 0 and empty STDERR; the word Detected is not special."
+          },
+          {
+            "line": "exit 1; catch { exit 1 }",
+            "explanation": "Normal absence or read/conversion errors return a non-detected result. Production troubleshooting should distinguish these conditions through a safe diagnostic log, not unconditional STDOUT or STDERR."
+          },
+          {
+            "line": "Test cases",
+            "explanation": "Check clean install, current and newer 2.x versions, unsupported 3.x version, stale key, missing executable, invalid version, access denial and wrong host. The browser does not evaluate Windows or the registry."
+          }
+        ]
+      }
+    },
+    {
+      "title": "Uninstall, rollback and idempotence",
+      "goal": "Build a safe uninstall plan around the exact product code and verify absence rather than erasing evidence.",
+      "teaching": [
+        {
+          "heading": "Know what uninstall targets",
+          "paragraphs": [
+            "For this exercise the fictional MSI ProductCode is {D3B427A1-2F62-4E70-AF01-9012CAFE2400}. In real MSI packaging, obtain the exact product code from trusted installer metadata and confirm the installed release. ProductCode identifies a particular product release; UpgradeCode groups related products across versions, and is not the /x target. An upgrade can change ProductCode, so one hard-coded uninstall command should not be represented as a general solution for every future version. If a broader detection policy accepts later versions, the uninstall workflow must also identify and support the qualifying installed product safely. The current test case uses the exact 2.4.0 MSI product only.",
+            "Use msiexec /x with the installed product code, /qn for quiet operation, /norestart to prevent forced restart and /L*v for a separate verbose uninstall log. Never delete registry uninstall records to make a product disappear from inventory. Never remove generic Program Files or ProgramData trees. A proper uninstall may deliberately preserve user-generated data or configuration; define and document that policy up front. If the application includes drivers or shared dependencies, confirm rollback constraints with its publisher."
+          ]
+        },
+        {
+          "heading": "Idempotence and rollback are independent requirements",
+          "paragraphs": [
+            "Idempotent operations leave the desired state unchanged when repeated. An uninstall wrapper should first establish the effective product state, perform only a scoped removal, retain logs and verify the postcondition. 1605 is Windows Installer's unknown-product condition; it may be reasonable to regard that as already absent only after independent verification confirms the correct target is absent. Do not blindly treat every nonzero code as success. Installer exit 3010 remains a pending-reboot result during uninstall too.",
+            "Rollback does not always mean uninstalling. If a new release replaces an old one or migrates data, uninstall may not restore the exact previous working state. A controlled rollback plan validates that the older supported release is installable, backups are available where required, dependencies remain satisfied and user data survives. Start with a small pilot, document when to pause deployment, preserve timestamps and evidence, and verify functionality after rollback. The simulator only removes imaginary product state; no real products are affected."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Uninstall proof",
+        "items": [
+          {
+            "label": "Identify",
+            "detail": "Exact installed 2.4.0 ProductCode"
+          },
+          {
+            "label": "Execute",
+            "detail": "Quiet /x; separate log"
+          },
+          {
+            "label": "Observe",
+            "detail": "Capture result and reboot requirement"
+          },
+          {
+            "label": "Verify",
+            "detail": "No required registry/file evidence remains"
+          },
+          {
+            "label": "Rollback",
+            "detail": "Restore approved prior state if necessary"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The fictional 2.4.0 product is present. The exercise's MSI fixture returns exit code 0 and shows no target key after uninstall. This is not a command to use on your work devices.",
+        "steps": [
+          {
+            "command": "Get-ItemProperty -LiteralPath 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{D3B427A1-2F62-4E70-AF01-9012CAFE2400}' | Select-Object DisplayName,DisplayVersion",
+            "output": "DisplayName          DisplayVersion\n-----------          --------------\nAcme Learning Viewer  2.4.0",
+            "instruction": "Check the exact synthetic uninstall registration in the native 64-bit view.",
+            "explanation": "Confirm that the GUID and evidence correspond to the authorized release."
+          },
+          {
+            "command": "$p = Start-Process -FilePath msiexec.exe -ArgumentList '/x {D3B427A1-2F62-4E70-AF01-9012CAFE2400} /qn /norestart /L*v \"C:\\ProgramData\\AcmeLab\\Logs\\Uninstall.log\"' -Wait -PassThru; $p.ExitCode",
+            "output": "0",
+            "instruction": "Run the simulated scoped MSI uninstall and inspect its result.",
+            "explanation": "Separate logs and explicit result tracking preserve forensic evidence."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether the target executable still exists at C:\\Program Files\\AcmeLab\\Viewer\\Viewer.exe after the simulated uninstall. Use Test-Path and require a file.",
+          "command": "Test-Path -LiteralPath 'C:\\Program Files\\AcmeLab\\Viewer\\Viewer.exe' -PathType Leaf",
+          "output": "False",
+          "hint": "Test-Path -LiteralPath with the full path and -PathType Leaf.",
+          "explanation": "This is independent file evidence; in real testing also verify registry and app behavior."
+        },
+        "realPractice": "Do not run /x against an actual or invented GUID on your primary computer. On a snapshot-backed Windows VM, use a harmless sample file in your own temp folder to practice Test-Path. For actual packaging practice use an approved test MSI with documented uninstall behavior and a verified exact GUID."
+      },
+      "questions": [
+        {
+          "prompt": "Which MSI code is normally the exact /x product target?",
+          "options": [
+            "UpgradeCode",
+            "DisplayName",
+            "ProductCode"
+          ],
+          "answer": 2,
+          "explanation": "ProductCode identifies the installed product; UpgradeCode groups related releases."
+        },
+        {
+          "prompt": "When might a 1605 unknown-product result be treated as already absent?",
+          "options": [
+            "Whenever any uninstall errors",
+            "Only after independent verification confirms the correct product is absent",
+            "Only by editing the registry"
+          ],
+          "answer": 1,
+          "explanation": "Independent verification is necessary to avoid hiding a target mismatch."
+        },
+        {
+          "prompt": "Why is uninstall alone not necessarily rollback?",
+          "options": [
+            "An upgrade may migrate data or replace dependencies",
+            "Uninstall always reinstalls the old version",
+            "Rollback never needs testing"
+          ],
+          "answer": 0,
+          "explanation": "Restoring prior state can require additional steps beyond removing a product."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "codeExample": {
+        "title": "Uninstall.ps1 — exact 2.4.0 product only",
+        "code": "# PERSONAL DISPOSABLE LAB ONLY — invented ProductCode.\ntry {\n    if (-not [Environment]::Is64BitProcess) {\n        throw 'Expected native 64-bit PowerShell.'\n    }\n    $product = '{D3B427A1-2F62-4E70-AF01-9012CAFE2400}'\n    $base = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'\n    $key = Join-Path $base $product\n    $versionKey = 'HKLM:\\Software\\AcmeLab\\Viewer'\n    $exe = Join-Path $env:ProgramFiles 'AcmeLab\\Viewer\\Viewer.exe'\n    if (-not (Test-Path -LiteralPath $key -ErrorAction Stop)) {\n        if ((-not (Test-Path -LiteralPath $versionKey -ErrorAction Stop)) -and\n            (-not (Test-Path -LiteralPath $exe -PathType Leaf -ErrorAction Stop))) {\n            Write-Output 'Exact target already absent.'\n            exit 0\n        }\n        throw 'Expected ProductCode missing but app evidence remains; investigate version.'\n    }\n    $record = Get-ItemProperty -LiteralPath $key -ErrorAction Stop\n    if ($record.DisplayName -ne 'Acme Learning Viewer' -or $record.DisplayVersion -ne '2.4.0') {\n        throw 'Unexpected product identity; refusing to uninstall.'\n    }\n    $logDir = Join-Path $env:ProgramData 'AcmeLab\\Logs'\n    New-Item -Path $logDir -ItemType Directory -Force -ErrorAction Stop | Out-Null\n    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'\n    $log = Join-Path $logDir \"Uninstall-$stamp.log\"\n    $installer = Join-Path $env:SystemRoot 'System32\\msiexec.exe'\n    $arguments = '/x {0} /qn /norestart /L*v \"{1}\"' -f $product, $log\n    $p = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru -ErrorAction Stop\n    Write-Output (\"MSI exit code: {0}; log: {1}\" -f $p.ExitCode, $log)\n    if ($p.ExitCode -in 0,1605) {\n        if ((-not (Test-Path -LiteralPath $key -ErrorAction Stop)) -and\n            (-not (Test-Path -LiteralPath $versionKey -ErrorAction Stop)) -and\n            (-not (Test-Path -LiteralPath $exe -PathType Leaf -ErrorAction Stop))) {\n            Write-Output 'Removal evidence verified.'\n            exit 0\n        }\n        throw 'Removal could not be verified; original MSI code is in output.'\n    }\n    exit $p.ExitCode\n}\ncatch {\n    Write-Error -Message $_.Exception.Message -ErrorAction Continue\n    exit 1\n}",
+        "notes": [
+          {
+            "line": "$product = '{...}'",
+            "explanation": "An invented, exact ProductCode for release 2.4.0. Never look up or uninstall a real product using this exercise identifier."
+          },
+          {
+            "line": "$key = Join-Path $base $product",
+            "explanation": "Builds the exact uninstall registration under native HKLM. $versionKey names the separate vendor-specific version key used by detection. Both must be absent under this fictional removal contract."
+          },
+          {
+            "line": "if (-not (Test-Path ... $key ...))",
+            "explanation": "Handles repeated uninstall before launching MSI. When exact registration, vendor-specific key and executable are all absent, reports already absent. If other app evidence remains, stop rather than blindly targeting another release."
+          },
+          {
+            "line": "$record = Get-ItemProperty ...",
+            "explanation": "Reads installed registration and compares expected name and release. Do not use UpgradeCode as the actual /x target."
+          },
+          {
+            "line": "if (... -ne ... -or ... -ne ...) { throw ... }",
+            "explanation": "Protects scope by refusing to act on unexpected product metadata. The example is deliberately restricted to 2.4.0; design and test separate supported uninstall paths for different qualifying ProductCodes."
+          },
+          {
+            "line": "$logDir ...; New-Item ...; $log ...",
+            "explanation": "Creates a controlled directory if needed and a timestamped uninstall log, separate from install evidence."
+          },
+          {
+            "line": "$arguments = '/x {0} /qn /norestart /L*v \"{1}\"' ...",
+            "explanation": "Uses the vendor-verified exact GUID in MSI's uninstall command; suppresses UI and forced restart but retains logs."
+          },
+          {
+            "line": "Start-Process ...; Write-Output ...",
+            "explanation": "Waits and records the actual uninstall result before the wrapper decides how to report the postcondition."
+          },
+          {
+            "line": "if ($p.ExitCode -in 0,1605)",
+            "explanation": "MSI 0 is success; 1605 means Windows Installer does not know the specified product. Treat 1605 as already absent only after independent verification, not because it is generally a success code."
+          },
+          {
+            "line": "Test-Path exact key, version key and executable all missing",
+            "explanation": "Validates immediate removal for this fictional contract. Production verification should also test vendor application behavior and distinguish retained user data from installed product evidence. If any of the three promised signals remain, report wrapper failure and retain the original MSI result."
+          },
+          {
+            "line": "exit $p.ExitCode",
+            "explanation": "Preserves other outcome codes such as 3010 for successful uninstall requiring restart. Do not claim post-reboot absence prematurely; retest after authorized restart."
+          },
+          {
+            "line": "catch ...; exit 1",
+            "explanation": "Reports a wrapper-specific failure when the target is ambiguous, the script cannot query or launch, or removal evidence is inconsistent. It does not edit the registry or erase logs to hide a problem."
+          },
+          {
+            "line": "Scope and rollback",
+            "explanation": "This wrapper only handles the invented exact 2.4.0 installation. Broader 2.x detection requires version-specific uninstall metadata and supported migration/rollback tests. Do not use this example against work systems."
+          }
+        ]
+      }
+    },
+    {
+      "title": "Investigate an incident and decide whether to release",
+      "goal": "Correlate timestamps, installer outcome and detection, establish a cause, and create an evidence-based deployment test matrix.",
+      "teaching": [
+        {
+          "heading": "Read the evidence in causal order",
+          "paragraphs": [
+            "Three synthetic pilot devices illustrate three independent outcomes. Device A: MSI returns 3010, the wrapper preserves 3010, and detection returns 0 + Detected + empty STDERR; a reboot is still necessary. Device B: MSI returns 0 but custom detection exits 1. Native read-only checks show version 2.4.0 and the file exists; the script was configured for a 32-bit process and read an older or missing view. Device C: MSI returns 1603 with an access error in the installer log. A failed install is different from installed-but-not-detected, and both differ from pending restart. Do not reset the IME service or delete caches as a default response; investigate the nearest failing stage.",
+            "Use the actual client log directory, C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs. AppWorkload.log captures Win32 app activity; AppActionProcessor.log provides information about detection/applicability; IntuneManagementExtension.log covers agent activity and check-ins. AgentExecutor.log is useful for applicable PowerShell script activity. Correlate timestamp, app identifier, device and attempt. A wrapper/MSI log helps explain the child outcome. Read the relevant context before and after an error, not only a single search hit. Real log formats vary; the fixtures below are simplified training records, not literal current IME syntax."
+          ]
+        },
+        {
+          "heading": "Test matrix, release decision and assessment rubric",
+          "paragraphs": [
+            "Your evidence packet must cover: (1) clean supported x64 VM as SYSTEM with signed approved source, install, MSI log and script exit; (2) already-current and newer-supported release, detection should avoid unnecessary install; (3) old version and stale key/missing binary, detect as absent; (4) inapplicable ARM64/32-bit and user-context cases, do not deploy outside contract; (5) 3010, 1603, 1605 and other documented vendor outcomes; (6) uninstall existing and repeated uninstall, verify approved data preservation and absence; (7) rollback, and test a clean machine after changing detection architecture. If prior 2.x minor release detection matches but its ProductCode is different, test the separately scoped uninstall plan. Never approve a broad rollout based solely on the happy-path install.",
+            "Final assessment: 15 scenario questions, equal weighting. At least 12 correct (80%) demonstrates the course's conceptual benchmark; retake after reviewing explanations. Before real deployment, separately demonstrate all seven test groups with saved evidence in a personal lab, write one proposed fix per failure with retest outcomes, and explain to another engineer why each change is necessary. The browser score does not certify a real Intune deployment, nor is it a Microsoft credential. A real-world release decision needs approval, change control and observed results beyond simulated scores."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Pilot outcomes",
+        "items": [
+          {
+            "label": "Device A",
+            "detail": "3010 + detected → restart required"
+          },
+          {
+            "label": "Device B",
+            "detail": "0 + no detection → investigate view"
+          },
+          {
+            "label": "Device C",
+            "detail": "1603 + denied access → investigate install"
+          },
+          {
+            "label": "Release gate",
+            "detail": "Resolve B/C; verify A after controlled reboot"
+          },
+          {
+            "label": "Final decision",
+            "detail": "No broad deployment until evidence passes"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read-only synthetic Device B logs. All timestamps/app identifiers are invented. The native x64 query confirms installation while the detection process is 32-bit.",
+        "steps": [
+          {
+            "command": "Get-Content -LiteralPath 'C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppWorkload.log' -Tail 4",
+            "output": "09:10:03 app=ACME-2400 phase=Install context=SYSTEM\n09:10:29 app=ACME-2400 childExit=0\n09:10:30 app=ACME-2400 detectionExit=1\n09:10:30 app=ACME-2400 result=NotDetected",
+            "instruction": "Read the final sequence in the training workload log.",
+            "explanation": "The child completed successfully; the last failing stage was detection."
+          },
+          {
+            "command": "Get-Content -LiteralPath 'C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppActionProcessor.log' -Tail 3",
+            "output": "09:10:30 app=ACME-2400 process=32bit registry=Registry32\n09:10:30 key=HKLM\\Software\\AcmeLab\\Viewer result=missing\n09:10:30 app=ACME-2400 detectionExit=1",
+            "instruction": "Find evidence of the view used by detection.",
+            "explanation": "The architecture mismatch explains why native registry evidence and detector output differ."
+          }
+        ],
+        "challenge": {
+          "prompt": "Use Select-String to search the AppActionProcessor log for the exact failure marker Registry32.",
+          "command": "Select-String -LiteralPath 'C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppActionProcessor.log' -Pattern 'Registry32'",
+          "output": "C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppActionProcessor.log:1:09:10:30 app=ACME-2400 process=32bit registry=Registry32",
+          "hint": "Specify the log with -LiteralPath and the marker with -Pattern.",
+          "explanation": "Correlate matching app identifier and timestamp; revise the detector to native 64-bit and rerun the matrix before widening the pilot."
+        },
+        "realPractice": "Generate your own harmless synthetic lines in a temporary text file in a personal PowerShell session. Use Get-Content -Tail and Select-String. Build a local test matrix spreadsheet without actual employer device names, tenant identifiers or logs. No connection to Intune is necessary."
+      },
+      "questions": [
+        {
+          "prompt": "Device B reports MSI exit 0 but detection exit 1; the detector ran in Registry32 instead of the actual x64 view. What should you do first?",
+          "options": [
+            "Delete the registry",
+            "Repackage with an unconditional success exit",
+            "Correct and test the detection architecture"
+          ],
+          "answer": 2,
+          "explanation": "Known installed evidence plus the view mismatch supports a detection correction, not arbitrary changes."
+        },
+        {
+          "prompt": "Device C reports 1603. What does that establish?",
+          "options": [
+            "The app is detected",
+            "Exact root cause is known automatically",
+            "MSI reported a fatal error; inspect the detailed logs"
+          ],
+          "answer": 2,
+          "explanation": "1603 is an outcome category, not a full causal diagnosis."
+        },
+        {
+          "prompt": "Can an 80% simulation score by itself authorize a production rollout?",
+          "options": [
+            "Yes, if a reboot never happens",
+            "No; real lab evidence and approval are separate requirements",
+            "Yes, every device will behave identically"
+          ],
+          "answer": 1,
+          "explanation": "Simulation measures learning, not actual endpoint behavior or organizational authorization."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        3,
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "An approved source folder has Viewer.msi and two wrappers; the prep tool also sits inside this folder. What is the corrective action before packaging?",
+      "options": [
+        "Upload the source folder without preparation",
+        "Delete the MSI",
+        "Move the prep tool outside Source"
+      ],
+      "answer": 2,
+      "explanation": "The content tool includes all source-folder contents, including unintended files."
+    },
+    {
+      "prompt": "Your system-wide install worked as an interactive admin. Which remaining test is essential?",
+      "options": [
+        "Change the detection rule to always succeed",
+        "Run in the declared SYSTEM and process-architecture context in a disposable VM",
+        "Only test on a newer MSI"
+      ],
+      "answer": 1,
+      "explanation": "Identity and architecture may affect paths, registry and privileges."
+    },
+    {
+      "prompt": "A wrapper starts MSI then immediately exits 0. What is the strongest improvement?",
+      "options": [
+        "Wait for the process and pass through its captured exit code",
+        "Remove all logs",
+        "Use /forcerestart"
+      ],
+      "answer": 0,
+      "explanation": "Start-Process -Wait -PassThru supports inspecting the actual child result."
+    },
+    {
+      "prompt": "The MSI reports 3010 even with /norestart. How should the wrapper report this?",
+      "options": [
+        "3010 and configured soft reboot, with detection and restart validation",
+        "1603; always failed",
+        "0; no reboot needed"
+      ],
+      "answer": 0,
+      "explanation": "Prevention of forced restart does not remove the requirement to restart."
+    },
+    {
+      "prompt": "An app uses the native 64-bit registry view. The Intune custom detection script runs as a 32-bit process. What is the likely mistake?",
+      "options": [
+        "The log directory is automatically empty",
+        "The MSI product code has no architecture",
+        "The script sees a different logical registry view"
+      ],
+      "answer": 2,
+      "explanation": "WOW64 registry redirection can cause the 32-bit process to read different evidence."
+    },
+    {
+      "prompt": "The supported range is >=2.4.0 and <3.0.0. Which actual version should be accepted?",
+      "options": [
+        "2.3.9",
+        "2.10.0",
+        "3.0.1"
+      ],
+      "answer": 1,
+      "explanation": "Compare versions numerically, not as strings."
+    },
+    {
+      "prompt": "A custom detection script outputs text with exit 0 and empty STDERR. What does Intune evaluate?",
+      "options": [
+        "Always failed",
+        "Detected",
+        "Only installed if output equals a particular magic word"
+      ],
+      "answer": 1,
+      "explanation": "The success contract is nonempty standard output, zero exit and no STDERR."
+    },
+    {
+      "prompt": "Your detector writes a diagnostic error to STDERR even though exit code is 0 and STDOUT includes Detected. What is the result?",
+      "options": [
+        "Soft reboot",
+        "Installed",
+        "Not installed"
+      ],
+      "answer": 2,
+      "explanation": "A nonempty standard error stream defeats this detection result."
+    },
+    {
+      "prompt": "A stale registry key reports 2.4.0, but the required app binary is gone. What must detection report under this contract?",
+      "options": [
+        "Detected on the basis of the key alone",
+        "Not detected",
+        "Remove the key as part of detection"
+      ],
+      "answer": 1,
+      "explanation": "The deployment contract requires both supported version and executable evidence."
+    },
+    {
+      "prompt": "What identifier should you verify before uninstalling a particular MSI release?",
+      "options": [
+        "Publisher's display name only",
+        "UpgradeCode only",
+        "Exact installed ProductCode"
+      ],
+      "answer": 2,
+      "explanation": "A scoped product GUID is required for this uninstall route."
+    },
+    {
+      "prompt": "An uninstall returns 1605 but the executable and qualifying registration still exist. How should you interpret it?",
+      "options": [
+        "Investigate wrong product identity or partial state; do not claim absence",
+        "Treat as verified success",
+        "Delete both manually"
+      ],
+      "answer": 0,
+      "explanation": "Unknown product is not proof that the desired target is absent."
+    },
+    {
+      "prompt": "Device B shows child exit 0 followed by detection exit 1. Which diagnostic evidence is most relevant first?",
+      "options": [
+        "Only the system uptime",
+        "The browser version",
+        "AppActionProcessor detection context and native registry/file evidence"
+      ],
+      "answer": 2,
+      "explanation": "This isolates the detection stage before modifying a working package."
+    },
+    {
+      "prompt": "Device C yields MSI 1603. Which evidence best helps diagnose it?",
+      "options": [
+        "Verbose MSI log around the failure, installer context and related workload events",
+        "Only the app assignment group",
+        "Only the error code without context"
+      ],
+      "answer": 0,
+      "explanation": "A fatal code alone does not identify the root cause."
+    },
+    {
+      "prompt": "After upgrading a device, why must uninstall and rollback be tested separately?",
+      "options": [
+        "Uninstall might not restore prior software, settings or data",
+        "Both operations are always identical",
+        "Rollback never uses previous versions"
+      ],
+      "answer": 0,
+      "explanation": "Restoring the earlier working state is distinct from removal."
+    },
+    {
+      "prompt": "Which release recommendation best matches pilot evidence: A awaits restart, B has a fixable bad detection view, C has an unresolved fatal install error?",
+      "options": [
+        "Release immediately because A installed",
+        "Pause broad deployment; verify reboot, fix and retest detection, diagnose install failure, then obtain approval",
+        "Delete all pilot logs to reduce noise"
+      ],
+      "answer": 1,
+      "explanation": "Release readiness depends on tested postconditions and resolved failure modes."
+    }
+  ]
+}

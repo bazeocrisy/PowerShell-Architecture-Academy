@@ -1,0 +1,365 @@
+{
+  "number": 48,
+  "title": "Microsoft Graph and Intune automation",
+  "summary": "Read Intune-like data with Graph concepts and PowerShell without connecting to a real tenant.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "List mobileApps, Microsoft Graph v1.0",
+      "url": "https://learn.microsoft.com/en-us/graph/api/intune-apps-mobileapp-list?view=graph-rest-1.0",
+      "note": "Supported API, endpoint, permissions and licensing."
+    },
+    {
+      "title": "Graph PowerShell authentication commands",
+      "url": "https://learn.microsoft.com/en-us/powershell/microsoftgraph/authentication-commands?view=graph-powershell-1.0",
+      "note": "Connect, context, delegated and application access, disconnect."
+    },
+    {
+      "title": "Paging Microsoft Graph data",
+      "url": "https://learn.microsoft.com/en-us/graph/paging",
+      "note": "Follow nextLink until all pages are read."
+    },
+    {
+      "title": "Graph national cloud deployments",
+      "url": "https://learn.microsoft.com/en-us/graph/deployments",
+      "note": "Distinct national cloud endpoint and identity boundaries."
+    },
+    {
+      "title": "Intune RBAC",
+      "url": "https://learn.microsoft.com/en-us/intune/intune-service/fundamentals/role-based-access-control",
+      "note": "Role actions, scope groups and visibility."
+    }
+  ],
+  "sections": [
+    {
+      "title": "API, permissions and tenant boundaries",
+      "goal": "Distinguish Graph identity, permission scopes and Intune authorization.",
+      "teaching": [
+        {
+          "heading": "The API surface",
+          "paragraphs": [
+            "Microsoft Graph is a collection of service APIs that expose structured objects through HTTP. Intune mobileApps is a resource collection; it describes configured applications, not guaranteed installations on endpoints. GET reads, while POST, PATCH and DELETE can change state. The Graph PowerShell SDK wraps APIs in familiar cmdlets. Learning to request just the data you need is more valuable initially than writing a powerful general-purpose automation identity.",
+            "Delegated access acts for a signed-in authorized user, using consented scopes and applicable user authorization. Application access uses an app identity with assigned application permissions and does not depend on a signed-in user. Microsoft documents an active Intune license requirement and supported permissions for the mobileApps API. For app inventory, a relevant read-only documented permission is DeviceManagementApps.Read.All; do not request its ReadWrite counterpart for a read task. Intune RBAC and scope groups/tags also shape a delegated admin’s access.",
+            "An isolated personal training tenant means a separately authorized work or school Microsoft Entra account in a licensed test tenant, not a consumer Microsoft account. Microsoft documents that delegated consumer-account access is not supported for this Intune API. Practice offline with the supplied objects if no test tenant is available."
+          ]
+        },
+        {
+          "heading": "Separate the clouds",
+          "paragraphs": [
+            "Commercial, GCC High and DoD Graph deployments have distinct endpoints and token boundaries. The global root is graph.microsoft.com; GCC High uses graph.microsoft.us; DoD uses dod-graph.microsoft.us. Tokens are not interchangeable. Check API availability and the configured SDK environment. This course uses fictional objects and performs no sign-in, consent, network requests or tenant changes."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Read-only trust chain",
+        "items": [
+          {
+            "label": "Tenant and cloud",
+            "detail": "Correct organization and national environment"
+          },
+          {
+            "label": "Identity",
+            "detail": "Delegated user or app"
+          },
+          {
+            "label": "Permission",
+            "detail": "Minimum API access"
+          },
+          {
+            "label": "Role and scope",
+            "detail": "Authorized operation and resources"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Reason about a fabricated authentication context using ordinary PowerShell objects.",
+        "steps": [
+          {
+            "command": "$ctx = [pscustomobject]@{TenantId='LAB-TENANT';AuthType='Delegated';Scopes=@('DeviceManagementApps.Read.All')}",
+            "output": "(no output)",
+            "instruction": "Construct a simulated context object.",
+            "explanation": "This is not a token or an actual Graph session."
+          },
+          {
+            "command": "$ctx.Scopes",
+            "output": "DeviceManagementApps.Read.All",
+            "instruction": "Inspect the sample scope.",
+            "explanation": "The scope corresponds to the intended read-only app inventory."
+          }
+        ],
+        "challenge": {
+          "prompt": "Display the simulated authentication type.",
+          "command": "$ctx.AuthType",
+          "output": "Delegated",
+          "hint": "Access the AuthType property.",
+          "explanation": "A delegated session represents a user-authorized request."
+        },
+        "realPractice": "Practice with the same mock object in a personal PowerShell prompt. Do not connect to an employer or school tenant."
+      },
+      "questions": [
+        {
+          "prompt": "What is the relevant least-privilege choice for this app inventory example?",
+          "options": [
+            "Global administrator by default",
+            "DeviceManagementApps.ReadWrite.All",
+            "DeviceManagementApps.Read.All"
+          ],
+          "answer": 2,
+          "explanation": "Choose a documented read permission instead of unnecessary writes."
+        },
+        {
+          "prompt": "Are national cloud tokens interchangeable?",
+          "options": [
+            "No",
+            "Only when using PowerShell",
+            "Yes"
+          ],
+          "answer": 0,
+          "explanation": "Use the correct tenant and endpoint for each national cloud."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Read resources and page results",
+      "goal": "Interpret a collection response and avoid incomplete inventory.",
+      "teaching": [
+        {
+          "heading": "Resource collection",
+          "paragraphs": [
+            "A v1.0 API path for reading mobile apps is GET /deviceAppManagement/mobileApps. With an authorized SDK session, an equivalent SDK command can be discovered with Find-MgGraphCommand or by consulting the documented API. Get-MgDeviceAppManagementMobileApp -All in the appropriate SDK module is an example of retrieving the collection. Check command and API behavior before use; in this course we parse only synthetic JSON.",
+            "A collection response can contain a value array and an @odata.nextLink. That link points to the next page. Use the returned URL exactly in an authorized query instead of inventing offsets or constructing arbitrary skip tokens. Continue until no nextLink remains. SDK -All behavior handles paging for supported cmdlets; respect the service’s throttling guidance and do not hammer an endpoint."
+          ]
+        },
+        {
+          "heading": "Data minimization",
+          "paragraphs": [
+            "Choose the fields your question needs, for example displayName and id in a training report. A configured mobileApp record does not prove every device installed the product. Device installation reports and local logs answer different questions. Parse JSON objects rather than scraping portal screens or exposing tenant identifiers to public logs."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Paging",
+        "items": [
+          {
+            "label": "Page one",
+            "detail": "value objects + nextLink"
+          },
+          {
+            "label": "Page two",
+            "detail": "More value objects"
+          },
+          {
+            "label": "No nextLink",
+            "detail": "Collection complete"
+          },
+          {
+            "label": "Report",
+            "detail": "Select limited needed properties"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "A simulated JSON response contains two fictional applications and a next-link.",
+        "steps": [
+          {
+            "command": "$page = '{\"value\":[{\"displayName\":\"Lab Editor\",\"id\":\"APP-01\"},{\"displayName\":\"Lab Reader\",\"id\":\"APP-02\"}],\"@odata.nextLink\":\"https://example.invalid/page2\"}' | ConvertFrom-Json",
+            "output": "(no output)",
+            "instruction": "Parse the fabricated JSON string.",
+            "explanation": "example.invalid is a deliberately unusable placeholder; nothing is fetched."
+          },
+          {
+            "command": "$page.value | Select-Object displayName, id",
+            "output": "displayName id\n----------- --\nLab Editor  APP-01\nLab Reader  APP-02",
+            "instruction": "Select the inventory columns.",
+            "explanation": "Two configured objects appear on page one."
+          }
+        ],
+        "challenge": {
+          "prompt": "Display the next-page property using quotes around its name.",
+          "command": "$page.'@odata.nextLink'",
+          "output": "https://example.invalid/page2",
+          "hint": "Property names containing punctuation can be quoted.",
+          "explanation": "Its presence means the complete collection is not yet read."
+        },
+        "realPractice": "Parse the JSON fixture locally and construct a second mock page. Do not follow the placeholder URL or sign into any real tenant."
+      },
+      "questions": [
+        {
+          "prompt": "Which field indicates more Graph collection results?",
+          "options": [
+            "@odata.nextLink",
+            "TenantId",
+            "displayName"
+          ],
+          "answer": 0,
+          "explanation": "Paging metadata points to the next page."
+        },
+        {
+          "prompt": "Does a mobileApp object prove installation on a specific machine?",
+          "options": [
+            "Only if named Reader",
+            "Yes",
+            "No"
+          ],
+          "answer": 2,
+          "explanation": "App configuration and device installation state are distinct."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Operate safely and produce useful reports",
+      "goal": "Use read-only, scoped workflows and explicit review of automation output.",
+      "teaching": [
+        {
+          "heading": "Connection lifecycle",
+          "paragraphs": [
+            "An authorized personal test tenant would require a supported Intune license, an approved identity and consent to a documented least-privilege API scope. Connect-MgGraph -Scopes \"DeviceManagementApps.Read.All\" is an example of requesting the read scope in delegated access; it is not a command to run against your employer for practice. Check Get-MgContext to confirm the intended tenant, auth type and scopes. Disconnect-MgGraph after the task; avoid saving tokens or credentials in scripts, transcripts or reports.",
+            "For future automation, separate collection, transformation and publishing. Read endpoints only, validate response schema, handle authorization or throttle errors and avoid logging secrets or unnecessary personal information. If you later need mutation, require explicit change approval, a dry-run plan and review. PowerShell -WhatIf is not automatically implemented by arbitrary HTTP requests or SDK operations, so do not assume it protects Graph writes."
+          ]
+        },
+        {
+          "heading": "Make a readable offline report",
+          "paragraphs": [
+            "CSV is useful for tabular name and ID data. Use Export-Csv -NoTypeInformation in a dedicated lab folder if exporting locally. ConvertTo-Csv produces CSV lines directly without writing files. Check counts against all pages and state the report timestamp and source. In the simulator all values are fabricated."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Automation pipeline",
+        "items": [
+          {
+            "label": "Authenticate",
+            "detail": "Approved identity, least privilege"
+          },
+          {
+            "label": "Read",
+            "detail": "GET collection and paging"
+          },
+          {
+            "label": "Transform",
+            "detail": "Select fields and validate counts"
+          },
+          {
+            "label": "Report",
+            "detail": "Timestamped and redacted"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Create a safe report from two fabricated app objects.",
+        "steps": [
+          {
+            "command": "$apps = @([pscustomobject]@{Name='Lab Editor';Id='APP-01'},[pscustomobject]@{Name='Lab Reader';Id='APP-02'})",
+            "output": "(no output)",
+            "instruction": "Create the mock inventory.",
+            "explanation": "No actual service was queried."
+          },
+          {
+            "command": "$apps | ConvertTo-Csv -NoTypeInformation",
+            "output": "\"Name\",\"Id\"\n\"Lab Editor\",\"APP-01\"\n\"Lab Reader\",\"APP-02\"",
+            "instruction": "Convert the records to CSV without writing a file.",
+            "explanation": "The resulting fields are suitable for this synthetic report."
+          }
+        ],
+        "challenge": {
+          "prompt": "Count the fabricated collection.",
+          "command": "$apps.Count",
+          "output": "2",
+          "hint": "Access Count on the array.",
+          "explanation": "Record counts can reveal partial enumeration if compared with expected pages."
+        },
+        "realPractice": "Repeat with the fabricated app inventory and export only to a local personal lab folder if desired. Do not connect Graph to real organizational data."
+      },
+      "questions": [
+        {
+          "prompt": "What should precede a live Graph session?",
+          "options": [
+            "Authorization, correct tenant/cloud and least privilege",
+            "A write scope by default",
+            "Only the app name"
+          ],
+          "answer": 0,
+          "explanation": "Validate access before requesting credentials or consent."
+        },
+        {
+          "prompt": "Is -WhatIf a universal safety barrier for HTTP/Graph requests?",
+          "options": [
+            "Only when using GET",
+            "Yes",
+            "No"
+          ],
+          "answer": 2,
+          "explanation": "It works only where implemented by the relevant command."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "You need only the configured Win32 app inventory for an authorized test tenant. Which request is read-only and uses a suitable documented scope?",
+      "options": [
+        "DELETE /deviceAppManagement/mobileApps/{id} after listing",
+        "PATCH /deviceAppManagement/mobileApps/{id} with read/write consent",
+        "GET /deviceAppManagement/mobileApps with DeviceManagementApps.Read.All"
+      ],
+      "answer": 2,
+      "explanation": "GET reads configuration data; request a narrowly appropriate read permission."
+    },
+    {
+      "prompt": "A token was obtained for GCC High / L4. Your teammate uses it against the DoD / L5 endpoint. What is the issue?",
+      "options": [
+        "The access token can be reused if JSON is valid",
+        "National cloud token audiences differ; choose the approved tenant, endpoint and environment",
+        "All US Government deployments use the global Graph endpoint"
+      ],
+      "answer": 1,
+      "explanation": "Tokens and endpoints must correspond to their national cloud."
+    },
+    {
+      "prompt": "A Graph collection response includes two objects in value and an @odata.nextLink. How should a complete authorized report proceed?",
+      "options": [
+        "Follow the exact nextLink values until no further link remains",
+        "Guess a page offset from the display names",
+        "Treat two results as the entire collection"
+      ],
+      "answer": 0,
+      "explanation": "Collection paging requires all returned pages; the nextLink URL carries paging information."
+    },
+    {
+      "prompt": "Before an authorized SDK read, you need to verify the tenant, authentication type and scopes actually in use. What command is relevant?",
+      "options": [
+        "Get-MgContext",
+        "Get-HotFix",
+        "Get-MgDeviceAppManagementMobileApp -All"
+      ],
+      "answer": 0,
+      "explanation": "The context command describes the current SDK authentication configuration."
+    },
+    {
+      "prompt": "The configured mobileApps list shows Editor and Reader, but you need proof of Editor on one endpoint. What evidence is missing?",
+      "options": [
+        "Only the SDK version number",
+        "Only the nextLink from the configured app list",
+        "Device installation status and applicable local deployment/detection evidence"
+      ],
+      "answer": 2,
+      "explanation": "App configurations and per-device installed state answer distinct questions."
+    }
+  ]
+}

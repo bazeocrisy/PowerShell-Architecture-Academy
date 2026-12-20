@@ -1,0 +1,374 @@
+{
+  "number": 47,
+  "title": "KB detection and servicing",
+  "summary": "Distinguish OS build, QFE inventory, CBS package state and MSU application.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "DISM OS package servicing options",
+      "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/dism-operating-system-package-servicing-command-line-options?view=windows-11",
+      "note": "Package inventory and current image servicing syntax."
+    },
+    {
+      "title": "Get-HotFix",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-hotfix?view=powershell-7.5",
+      "note": "QFE query and limits."
+    },
+    {
+      "title": "WUSA command-line switches",
+      "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/installing-updates-features-roles/command-line-switches-deploy-update-packages",
+      "note": "Supported switches and restart implications."
+    },
+    {
+      "title": "Get-WindowsPackage",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/dism/get-windowspackage",
+      "note": "Online/offline servicing package inventory."
+    },
+    {
+      "title": "Add, assign and monitor Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Requirements, detection, command lines, intent and return codes."
+    },
+    {
+      "title": "Windows 11 release information",
+      "url": "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information",
+      "note": "Official build/revision and KB mapping by Windows release and servicing branch."
+    },
+    {
+      "title": "Update release cycle for Windows clients",
+      "url": "https://learn.microsoft.com/en-us/windows/deployment/update/release-cycle",
+      "note": "Official monthly, out-of-band and release-cycle concepts."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Understand patch evidence",
+      "goal": "Connect KB identifiers, build versions and package identity without treating them as interchangeable.",
+      "teaching": [
+        {
+          "heading": "A KB number is a reference",
+          "paragraphs": [
+            "A KB identifier points to support documentation about an update rather than uniquely expressing the state of every device. The OS build includes a base build and an update build revision; consult the published release notes to map the feature release, architecture, channel and update to actual builds. A KB can be superseded by a later cumulative update. A machine with a newer applicable cumulative revision may already have the fix even if that older KB does not appear as an individual inventory entry.",
+            "Get-HotFix uses the Win32_QuickFixEngineering inventory class. That inventory primarily represents specific CBS-serviced updates and does not enumerate everything installed by MSI or all update mechanisms. It is one useful indicator, not a comprehensive Office, .NET or Windows update compliance database. Do not base general patch detection solely on a missing KB ID."
+          ]
+        },
+        {
+          "heading": "Use two kinds of evidence",
+          "paragraphs": [
+            "Read Windows build and UBR from the CurrentVersion registry, then correlate to official build information for the exact servicing branch. Do not compare 24H2 and 25H2 as if build revision alone establishes relative patch state. Hotpatch and conventional paths may require branch-specific checks. For precise applicability and removal, read the particular KB and servicing guidance."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Patch identification",
+        "items": [
+          {
+            "label": "Feature release",
+            "detail": "24H2 or other supported branch"
+          },
+          {
+            "label": "Build + UBR",
+            "detail": "Actual current revision"
+          },
+          {
+            "label": "KB",
+            "detail": "Documentation and applicability"
+          },
+          {
+            "label": "Package identity",
+            "detail": "Servicing component state"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect a fictional Windows 11 lab device; values are illustrative, not a real patch recommendation.",
+        "steps": [
+          {
+            "command": "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion' | Select-Object DisplayVersion,CurrentBuild,UBR",
+            "output": "DisplayVersion CurrentBuild UBR\n-------------- ------------ ---\n24H2           26100        9999",
+            "instruction": "Read the feature release, base build and revision.",
+            "explanation": "The illustrative combined build is 26100.9999."
+          },
+          {
+            "command": "Get-HotFix | Select-Object HotFixID,Description",
+            "output": "HotFixID   Description\n--------   -----------\nKB0000001  Security Update",
+            "instruction": "Inspect the synthetic QFE inventory.",
+            "explanation": "KB0000001 is an invented identifier for training."
+          }
+        ],
+        "challenge": {
+          "prompt": "Query the QFE inventory for the training ID using filtering.",
+          "command": "Get-HotFix | Where-Object HotFixID -eq 'KB0000001'",
+          "output": "Source  Description      HotFixID\n------  -----------      --------\nLAB-PC  Security Update  KB0000001",
+          "hint": "Use Where-Object HotFixID -eq with the fictional ID.",
+          "explanation": "The query finds an inventory record but does not establish complete servicing status."
+        },
+        "realPractice": "Read these registry properties and Get-HotFix on a personal Windows VM. Compare actual release/build against Microsoft’s release notes; never assume invented KBs are real."
+      },
+      "questions": [
+        {
+          "prompt": "Does absence from Get-HotFix prove no fix is present?",
+          "options": [
+            "Only after reboot",
+            "No",
+            "Yes"
+          ],
+          "answer": 1,
+          "explanation": "The inventory is incomplete and a fix can be superseded."
+        },
+        {
+          "prompt": "Which data supports a branch-specific build check?",
+          "options": [
+            "Only computer name",
+            "DisplayVersion, CurrentBuild and UBR",
+            "Only system drive"
+          ],
+          "answer": 1,
+          "explanation": "Together these establish the current branch/revision."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Read CBS package state with DISM",
+      "goal": "Use servicing package inventory to verify state and avoid mistaken matches.",
+      "teaching": [
+        {
+          "heading": "The servicing store",
+          "paragraphs": [
+            "Deployment Image Servicing and Management (DISM) exposes Windows component servicing state. /Online targets the running OS and /Image targets a mounted offline Windows image. Read-only /Get-Packages enumerates packages. Get-WindowsPackage -Online is the PowerShell equivalent for obtaining package objects from the running image. These identifiers are not always named after the support KB. Compare against documented package evidence where relevant, rather than parsing a guessed substring.",
+            "Package states can indicate installed, staged, install pending or other conditions. Staged content is not an installed update. A pending state may require a reboot before complete servicing. DISM package identity and actual build revision together can provide stronger evidence than a single inventory string. Access commonly requires elevation; run diagnostics on an authorized disposable Windows VM."
+          ]
+        },
+        {
+          "heading": "Filter object properties",
+          "paragraphs": [
+            "Use Where-Object to filter package objects by PackageState and Select-Object to display PackageName and state. Avoid output formatting before filtering; formatted text loses the accessible typed properties. Inspect exact package identity when available, and record the OS build to correlate."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Package states",
+        "items": [
+          {
+            "label": "Staged",
+            "detail": "Content prepared, not installed"
+          },
+          {
+            "label": "InstallPending",
+            "detail": "Completion may await reboot"
+          },
+          {
+            "label": "Installed",
+            "detail": "Servicing inventory reports present"
+          },
+          {
+            "label": "Superseded",
+            "detail": "Replaced in the servicing chain"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect synthetic CBS package records; the names are training fixtures.",
+        "steps": [
+          {
+            "command": "Get-WindowsPackage -Online | Select-Object PackageName,PackageState",
+            "output": "PackageName            PackageState\n-----------            ------------\nLab-Update-Package-A    Installed\nLab-Update-Package-B    InstallPending",
+            "instruction": "Query the running image.",
+            "explanation": "The fixture includes a pending package; it must not be treated as completed."
+          },
+          {
+            "command": "Get-WindowsPackage -Online | Where-Object PackageState -eq 'Installed' | Select-Object PackageName",
+            "output": "PackageName\n-----------\nLab-Update-Package-A",
+            "instruction": "Filter for installed state.",
+            "explanation": "Only package A qualifies."
+          }
+        ],
+        "challenge": {
+          "prompt": "Select package names with InstallPending state.",
+          "command": "Get-WindowsPackage -Online | Where-Object PackageState -eq 'InstallPending' | Select-Object PackageName",
+          "output": "PackageName\n-----------\nLab-Update-Package-B",
+          "hint": "Use the same property filter with InstallPending.",
+          "explanation": "Identify pending work rather than falsely claiming installed."
+        },
+        "realPractice": "In an authorized personal Windows VM use an elevated prompt to run Get-WindowsPackage -Online or dism.exe /Online /Get-Packages. Do not run add/remove commands."
+      },
+      "questions": [
+        {
+          "prompt": "What does /Online target?",
+          "options": [
+            "Running operating system",
+            "An internet website",
+            "Any remote tenant"
+          ],
+          "answer": 0,
+          "explanation": "DISM /Online is the current OS."
+        },
+        {
+          "prompt": "Which state may indicate incomplete servicing?",
+          "options": [
+            "None",
+            "InstallPending",
+            "Installed"
+          ],
+          "answer": 1,
+          "explanation": "Pending state is not final installation evidence."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3
+      ]
+    },
+    {
+      "title": "MSU tools and controlled deployment",
+      "goal": "Distinguish WUSA from DISM and choose a safe restart policy.",
+      "teaching": [
+        {
+          "heading": "Package-specific instructions",
+          "paragraphs": [
+            "A Microsoft Update Standalone Installer (.msu) package can be handled by WUSA where supported. DISM also supports adding .msu packages to online and offline Windows 11 21H2+ images; older versions may restrict MSU support to offline use. Always verify operating system applicability, release documentation, official source and digital signature. Newer cumulative update formats may have checkpoints or prerequisites. Never assume a downloaded package is suitable because its filename contains a matching KB.",
+            "A representative supported WUSA command is wusa.exe \"C:\\Lab\\Update.msu\" /quiet /norestart. Quiet mode avoids interaction; /norestart postpones automatic restart, not the requirement to restart. Use WUSA help on the target to inspect supported flags. Some updates cannot be removed using WUSA, especially certain combined servicing packages; rely on the specific KB and official instructions. Do not remove security updates as a learning exercise.",
+            "For Windows 11 24H2 and later, Microsoft's checkpoint cumulative update model may require one or more earlier checkpoint updates. When using DISM to add a target MSU, consult the specific KB and keep only the target cumulative package and its required checkpoint packages together in the relevant package folder. DISM's applicability check does not prove that every dependency is present."
+          ]
+        },
+        {
+          "heading": "Verification and logs",
+          "paragraphs": [
+            "When considering a Win32 delivery wrapper for an exceptional fix, prefer the standard Windows update policy path where applicable and confirm an exception is justified. Preserve real installer exit codes, correlate system servicing evidence and verify build state before and after an authorized restart. CBS.log and DISM.log can be useful servicing diagnostics; WUSA can log events. Treat \"not applicable\" as a state to investigate, not automatic success."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Safe workflow",
+        "items": [
+          {
+            "label": "Verify",
+            "detail": "Applicability, source and signature"
+          },
+          {
+            "label": "Plan",
+            "detail": "Restart, prerequisites, approvals"
+          },
+          {
+            "label": "Deploy",
+            "detail": "Supported servicing method"
+          },
+          {
+            "label": "Recheck",
+            "detail": "Build, inventory and pending state"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Use only help and fixture inspection, not a patch install.",
+        "steps": [
+          {
+            "command": "Get-Command wusa.exe | Select-Object Name,Source",
+            "output": "Name     Source\n----     ------\nwusa.exe C:\\Windows\\System32\\wusa.exe",
+            "instruction": "Locate the Windows utility.",
+            "explanation": "This confirms the executable path, not eligibility for a specific MSU."
+          },
+          {
+            "command": "Get-Command dism.exe | Select-Object Name,Source",
+            "output": "Name     Source\n----     ------\ndism.exe C:\\Windows\\System32\\dism.exe",
+            "instruction": "Locate the servicing tool.",
+            "explanation": "Both tools have distinct supported capabilities."
+          }
+        ],
+        "challenge": {
+          "prompt": "Inspect the Authenticode signature status of the fictional downloaded MSU fixture.",
+          "command": "(Get-AuthenticodeSignature 'C:\\Lab\\Update.msu').Status",
+          "output": "Valid",
+          "hint": "Access the signature object’s Status property.",
+          "explanation": "A valid signature is one evidence point; still verify expected signer, origin and applicability. A real MSU may require package-specific validation of embedded/catalog signatures."
+        },
+        "realPractice": "Locate both tools on a personal VM. Read official update instructions and use read-only servicing inventory. Do not install or uninstall any update for this lab."
+      },
+      "questions": [
+        {
+          "prompt": "What does /norestart change?",
+          "options": [
+            "Automatic reboot behavior, not whether reboot is needed",
+            "Package applicability",
+            "Signature validation"
+          ],
+          "answer": 0,
+          "explanation": "Reboot suppression postpones rather than eliminates restart requirements."
+        },
+        {
+          "prompt": "Is every MSU removable via WUSA?",
+          "options": [
+            "Only if filename matches",
+            "No; consult specific servicing guidance",
+            "Yes"
+          ],
+          "answer": 1,
+          "explanation": "Combined and permanent packages can have restrictions."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A device lacks an older KB in Get-HotFix but its applicable servicing branch is on a later cumulative revision that Microsoft documents as including the fix. What do you conclude?",
+      "options": [
+        "Every Office or .NET update must be current",
+        "The patch can never be present unless Get-HotFix lists it",
+        "Use branch/build mapping and appropriate servicing evidence; the old KB need not be separate"
+      ],
+      "answer": 2,
+      "explanation": "A cumulative build may contain the fix even without a discrete older QFE entry."
+    },
+    {
+      "prompt": "A DISM package query reports InstallPending. What should you establish before reporting success?",
+      "options": [
+        "The package is automatically not applicable",
+        "The package filename contains a KB number",
+        "Servicing completion and appropriate restart/build verification"
+      ],
+      "answer": 2,
+      "explanation": "Pending package state is not fully installed state."
+    },
+    {
+      "prompt": "You need typed package objects for the currently running Windows installation. Which command fits?",
+      "options": [
+        "Get-HotFix | Format-Table",
+        "Get-WindowsPackage -Path C:\\MountedImage",
+        "Get-WindowsPackage -Online"
+      ],
+      "answer": 2,
+      "explanation": "Get-WindowsPackage -Online targets the running image and returns servicing package objects."
+    },
+    {
+      "prompt": "An exceptional MSU installation uses /quiet /norestart. What does /norestart accomplish?",
+      "options": [
+        "It prevents automatic restart, without eliminating a restart requirement",
+        "It verifies architecture and prerequisites",
+        "It marks the package installed before reboot"
+      ],
+      "answer": 0,
+      "explanation": "Restart behavior and actual servicing completion are independent."
+    },
+    {
+      "prompt": "Windows 11 24H2 target MSU has a checkpoint prerequisite. What should the engineer do?",
+      "options": [
+        "Read specific KB instructions, gather required checkpoint packages, and test the servicing path",
+        "Rename one package to match the other KB",
+        "Skip applicability checks"
+      ],
+      "answer": 0,
+      "explanation": "Checkpoint cumulative updates have documented prerequisites; matching filenames alone establish nothing."
+    }
+  ]
+}

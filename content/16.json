@@ -1,0 +1,357 @@
+{
+  "number": 16,
+  "title": "Program Files, ProgramData, AppData and profiles",
+  "summary": "Locate application binaries, shared logs and per-user configuration deliberately.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Known folder identifiers",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid",
+      "note": "Windows special folders and architecture distinctions."
+    },
+    {
+      "title": "Environment variables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_variables",
+      "note": "Scope and environment provider."
+    },
+    {
+      "title": "Join-Path",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/join-path?view=powershell-5.1",
+      "note": "Construct provider-aware paths."
+    },
+    {
+      "title": "Add and assign Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Install behavior, requirements and bitness of detection."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Program Files and installed binaries",
+      "goal": "Identify where traditional desktop applications commonly place machine-wide files.",
+      "teaching": [
+        {
+          "heading": "Location reflects intended ownership",
+          "paragraphs": [
+            "Program Files is the usual location for machine-wide application binaries. On x64 Windows, Program Files is commonly the native application directory and Program Files (x86) the directory for 32-bit applications. These are conventions and known folder locations, not proof that every vendor uses them. Some applications install to per-user folders, and MSIX packages use a managed location.",
+            "In a 32-bit process on an x64 device, ProgramFiles can refer to the 32-bit folder, while ProgramW6432 can point to the native program files location when the variable is present. Known folder APIs offer architecture-aware choices. Consult vendor documentation or installed metadata to locate the actual product rather than assuming a single path."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "Typical users should not need write access to machine-installed executable directories. Storing changing logs beside protected binaries may cause permission failures during user-context execution. Keep executables in their supported install location, and store operational data where the intended caller can write under an appropriate ACL. Detection can check an authoritative file or version but must account for actual installation scope."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Program Files and installed binaries",
+        "items": [
+          {
+            "label": "Program Files",
+            "detail": "Common machine-native binaries"
+          },
+          {
+            "label": "Program Files (x86)",
+            "detail": "Common 32-bit binaries on x64 Windows"
+          },
+          {
+            "label": "Vendor location",
+            "detail": "May differ"
+          },
+          {
+            "label": "Detection",
+            "detail": "Find actual evidence"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read paths from a native x64 shell fixture.",
+        "steps": [
+          {
+            "command": "$env:ProgramFiles",
+            "output": "C:\\Program Files",
+            "instruction": "Read the current process ProgramFiles variable.",
+            "explanation": "The current caller is native x64 in this exercise."
+          },
+          {
+            "command": "${env:ProgramFiles(x86)}",
+            "output": "C:\\Program Files (x86)",
+            "instruction": "Read a variable whose name contains parentheses.",
+            "explanation": "Braces delimit the environment variable name."
+          }
+        ],
+        "challenge": {
+          "prompt": "Construct the hypothetical native application executable path.",
+          "command": "Join-Path $env:ProgramFiles \"Acme\\Acme.exe\"",
+          "output": "C:\\Program Files\\Acme\\Acme.exe",
+          "hint": "Use the base ProgramFiles and the relative executable path.",
+          "explanation": "The string is a hypothesis; verify against vendor evidence."
+        },
+        "realPractice": "Observe ProgramFiles variables on a personal x64 VM; do not modify them."
+      },
+      "questions": [
+        {
+          "prompt": "Where are common x86 machine-wide binaries on x64 Windows?",
+          "options": [
+            "TEMP",
+            "ProgramData",
+            "Program Files (x86)"
+          ],
+          "answer": 2,
+          "explanation": "This is a convention, not a universal install path."
+        },
+        {
+          "prompt": "Why is a ProgramFiles environment variable contextual?",
+          "options": [
+            "It always points to AppData",
+            "It is identical on all devices",
+            "Process architecture can affect its value"
+          ],
+          "answer": 2,
+          "explanation": "Known-folder selection depends on caller and platform."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "ProgramData and user AppData",
+      "goal": "Explain shared versus per-user application data.",
+      "teaching": [
+        {
+          "heading": "Where mutable data belongs",
+          "paragraphs": [
+            "ProgramData is a shared application-data location. Vendors may store machine-wide configuration, databases, or logs underneath it. It is distinct from Program Files where executables are commonly installed. Shared does not mean unrestricted; each folder can have security permissions. A wrapper should ensure the selected log path is appropriately protected and writable by the execution identity.",
+            "AppData is inside a user profile. LocalAppData normally contains data used on the local device, such as caches or local preferences. AppData Roaming is intended for user data that can participate in roaming scenarios where supported. It does not mean all files there automatically synchronize in modern managed environments. Data stored in one user profile is not automatically present in another."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "When a package runs as SYSTEM, its AppData refers to its own context. If the package writes per-user preferences under SYSTEM and then detects them under SYSTEM, it can falsely report success for a human user. Decide whether the actual product state is machine-wide or user-specific and design matching configuration and detection."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: ProgramData and user AppData",
+        "items": [
+          {
+            "label": "ProgramData",
+            "detail": "Shared device data"
+          },
+          {
+            "label": "LocalAppData",
+            "detail": "Current user local data"
+          },
+          {
+            "label": "AppData",
+            "detail": "Current user roaming-path data"
+          },
+          {
+            "label": "Profile boundary",
+            "detail": "Different identity, different values"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect data paths in a fictional interactive user session.",
+        "steps": [
+          {
+            "command": "$env:ProgramData",
+            "output": "C:\\ProgramData",
+            "instruction": "Read shared data root.",
+            "explanation": "This is distinct from a user profile."
+          },
+          {
+            "command": "$env:LOCALAPPDATA",
+            "output": "C:\\Users\\LabUser\\AppData\\Local",
+            "instruction": "Read current user local AppData.",
+            "explanation": "The value depends on the caller."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the current roaming AppData environment variable.",
+          "command": "$env:APPDATA",
+          "output": "C:\\Users\\LabUser\\AppData\\Roaming",
+          "hint": "Use APPDATA, not LOCALAPPDATA.",
+          "explanation": "This is the roaming-path data location for this caller."
+        },
+        "realPractice": "Inspect these paths on a personal VM and explain which would make sense for a local user cache versus a shared service log."
+      },
+      "questions": [
+        {
+          "prompt": "Which path is generally appropriate for machine-wide application data?",
+          "options": [
+            "ProgramData",
+            "SysWOW64",
+            "A particular user Downloads folder"
+          ],
+          "answer": 0,
+          "explanation": "ProgramData is intended for shared app data."
+        },
+        {
+          "prompt": "Does AppData Roaming guarantee automatic cloud synchronization?",
+          "options": [
+            "Only on ARM64",
+            "No",
+            "Always"
+          ],
+          "answer": 1,
+          "explanation": "Roaming behavior depends on configured technologies."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Profile scope and packaging",
+      "goal": "Design detection based on actual install scope and identity.",
+      "teaching": [
+        {
+          "heading": "Avoid detecting the wrong user",
+          "paragraphs": [
+            "A Windows user profile groups folders and configuration associated with an account. USERPROFILE is the directory for the process identity. Some applications install their binary under LocalAppData to avoid requiring machine-wide installation rights. This type of installation can work for one user but not necessarily for every user who signs in.",
+            "Intune install behavior is chosen based on the supported app installation model. A machine-wide installation in system context generally needs machine-wide detection. A user-context app can require current-user evidence, provided the vendor supports that model. Assignment targeting, execution identity and the product install scope are separate factors; record all three."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "When testing a detection rule, create a matrix: clean device, installed machine or user, another user, upgrade and uninstall. A user-specific file should not be assumed to exist for SYSTEM from the user context. Do not enumerate or modify other real users’ profiles to compensate for a mismatch; use documented app deployment methods and validate with disposable test accounts."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Profile scope and packaging",
+        "items": [
+          {
+            "label": "Identity",
+            "detail": "Who runs the script?"
+          },
+          {
+            "label": "Scope",
+            "detail": "Machine or user installation"
+          },
+          {
+            "label": "Evidence",
+            "detail": "Matching data location"
+          },
+          {
+            "label": "Validation",
+            "detail": "Test another account"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect contextual paths for a fictional per-user application.",
+        "steps": [
+          {
+            "command": "Join-Path $env:LOCALAPPDATA \"Acme\\Acme.exe\"",
+            "output": "C:\\Users\\LabUser\\AppData\\Local\\Acme\\Acme.exe",
+            "instruction": "Construct the current user binary path.",
+            "explanation": "This is correct only for the app’s stated user-install model."
+          },
+          {
+            "command": "Test-Path (Join-Path $env:LOCALAPPDATA \"Acme\\Acme.exe\")",
+            "output": "True",
+            "instruction": "Check file presence in the user fixture.",
+            "explanation": "True demonstrates existence for this caller, not machine-wide installation."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether the hypothetical machine-native executable exists instead.",
+          "command": "Test-Path (Join-Path $env:ProgramFiles \"Acme\\Acme.exe\")",
+          "output": "False",
+          "hint": "Use ProgramFiles instead of LOCALAPPDATA.",
+          "explanation": "The per-user product is not present in the hypothetical machine directory."
+        },
+        "realPractice": "In a clean personal test VM, compare two disposable test account profile paths; do not inspect real-user private files."
+      },
+      "questions": [
+        {
+          "prompt": "A user-local app exists under LabUser. Is it necessarily installed for all accounts?",
+          "options": [
+            "Yes",
+            "No",
+            "Only if it has an EXE"
+          ],
+          "answer": 1,
+          "explanation": "Per-user installs have scope."
+        },
+        {
+          "prompt": "What should machine-wide detection usually examine?",
+          "options": [
+            "An arbitrary interactive user profile",
+            "Machine-wide evidence",
+            "Only TEMP"
+          ],
+          "answer": 1,
+          "explanation": "Match evidence to deployment scope."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "What is a common machine binary location?",
+      "options": [
+        "Registry value data",
+        "Program Files",
+        "AppData Roaming exclusively"
+      ],
+      "answer": 1,
+      "explanation": "Program Files houses typical installed binaries."
+    },
+    {
+      "prompt": "What does ProgramData represent?",
+      "options": [
+        "Current user temporary files",
+        "Shared application data",
+        "Native kernel code"
+      ],
+      "answer": 1,
+      "explanation": "It is a shared known folder."
+    },
+    {
+      "prompt": "Why test another disposable user?",
+      "options": [
+        "Change the OS kernel",
+        "Verify profile scope",
+        "Force registry redirection"
+      ],
+      "answer": 1,
+      "explanation": "Per-user state can differ by account."
+    },
+    {
+      "prompt": "Which base fits a per-user local cache?",
+      "options": [
+        "$env:SystemRoot",
+        "$env:LOCALAPPDATA",
+        "$env:Path"
+      ],
+      "answer": 1,
+      "explanation": "LocalAppData is the current user’s local data location."
+    },
+    {
+      "prompt": "Why avoid placing ordinary changing logs beside protected machine binaries?",
+      "options": [
+        "Access and separation of concerns",
+        "Log files cannot be text",
+        "Windows cannot read Program Files"
+      ],
+      "answer": 0,
+      "explanation": "Mutable data belongs in a suitably permissioned location."
+    }
+  ]
+}

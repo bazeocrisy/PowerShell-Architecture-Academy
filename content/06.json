@@ -1,0 +1,356 @@
+{
+  "number": 6,
+  "title": "Objects, properties and methods",
+  "summary": "See beyond formatted output and use structured evidence when building deployment scripts.",
+  "minutes": 50,
+  "sources": [
+    {
+      "title": "Discover PowerShell",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/discover-powershell",
+      "note": "Explore output types and members."
+    },
+    {
+      "title": "Get-Member",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-member",
+      "note": "Inspect object members."
+    },
+    {
+      "title": "Constructing objects from hash tables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_hash_tables",
+      "note": "Create structured custom objects."
+    },
+    {
+      "title": "PSCustomObject",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pscustomobject",
+      "note": "Custom objects and hash-table conversion"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Objects are more than lines of text",
+      "goal": "Identify object types and properties.",
+      "teaching": [
+        {
+          "heading": "What an object represents",
+          "paragraphs": [
+            "When Get-Service displays a table, the table is a view chosen for humans. The underlying item is an object representing a service, with properties such as Name and Status. The default columns are only a subset of available data. Unlike a plain text line, a property can be accessed by name. For example, (Get-Service -Name Spooler).Status retrieves just the status of the service object.",
+            "This distinction is fundamental to reliable detection. If a command returns objects, prefer reading their properties instead of splitting display lines at spaces. Display formatting, language and column widths may change, while documented property names are more stable. Native tools may return text rather than rich PowerShell objects, so identify the output type first."
+          ]
+        },
+        {
+          "heading": "Access a property deliberately",
+          "paragraphs": [
+            "A dot followed by a member name accesses that member. Parentheses ensure the command runs first when you want to access its result directly. Store an object in a variable if you need several properties. A single result and a collection of results need different handling; decide which record meets the intended criterion rather than assuming there is one."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Service object",
+        "items": [
+          {
+            "label": "Name",
+            "detail": "Spooler"
+          },
+          {
+            "label": "DisplayName",
+            "detail": "Print Spooler"
+          },
+          {
+            "label": "Status",
+            "detail": "Running"
+          },
+          {
+            "label": "Object type",
+            "detail": "System.ServiceProcess.ServiceController"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect one service record.",
+        "steps": [
+          {
+            "command": "$service = Get-Service -Name Spooler; $service.Name",
+            "output": "Spooler",
+            "instruction": "Save the object and retrieve Name.",
+            "explanation": "Name is the short service identifier."
+          },
+          {
+            "command": "(Get-Service -Name Spooler).Status",
+            "output": "Running",
+            "instruction": "Read Status directly from the object.",
+            "explanation": "The simulated service is running. Actual state varies."
+          }
+        ],
+        "challenge": {
+          "prompt": "Retrieve the DisplayName of Windows Update service wuauserv.",
+          "command": "(Get-Service -Name wuauserv).DisplayName",
+          "output": "Windows Update",
+          "hint": "Run the command in parentheses, then use .DisplayName.",
+          "explanation": "This retrieves a property, not a text-column parse."
+        },
+        "realPractice": "Run Get-Service -Name Spooler on a personal Windows computer where that service exists. Read its Name and Status properties and compare to the default table."
+      },
+      "questions": [
+        {
+          "prompt": "Does the default service table contain every member?",
+          "options": [
+            "Yes, it is the entire object",
+            "It always lists methods",
+            "No, it is a formatted view"
+          ],
+          "answer": 2,
+          "explanation": "Formatting selects only some properties."
+        },
+        {
+          "prompt": "What does .Status access?",
+          "options": [
+            "A file extension",
+            "An alias",
+            "A property"
+          ],
+          "answer": 2,
+          "explanation": "Dot notation accesses a member."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Inspect members rather than guessing",
+      "goal": "Use Get-Member and identify methods.",
+      "teaching": [
+        {
+          "heading": "Discover member names and types",
+          "paragraphs": [
+            "Get-Member inspects the type and members of input objects. Use Get-Service -Name Spooler | Get-Member to inspect service objects, or restrict the result with -MemberType Property. Member types can include Property, NoteProperty, Method and others. A property supplies data; a method is callable behavior and uses parentheses. For example, 'contoso'.ToUpper() returns uppercase text. Some methods can modify state; inspect the documentation before calling them.",
+            "Get-Member on a collection passed via the pipeline usually examines each emitted item type, rather than the array container. With -InputObject you can directly examine a given collection object. This matters if you're exploring Count and indexing versus the members of individual items."
+          ]
+        },
+        {
+          "heading": "Apply the distinction to logs",
+          "paragraphs": [
+            "You may retrieve FileInfo objects for installed binaries and inspect properties such as Length and LastWriteTime. These are different from file content, which Get-Content returns. Learn what the command actually outputs before designing checks or reporting fields. Never assume all objects have VersionInfo or the same member names."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Member inspection",
+        "items": [
+          {
+            "label": "Input",
+            "detail": "Object supplied to Get-Member"
+          },
+          {
+            "label": "TypeName",
+            "detail": "Underlying type"
+          },
+          {
+            "label": "Name + MemberType",
+            "detail": "Property vs Method"
+          },
+          {
+            "label": "Use",
+            "detail": "Read property; call method only intentionally"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect string properties and methods safely.",
+        "steps": [
+          {
+            "command": "'Agent' | Get-Member -MemberType Property",
+            "output": "TypeName: System.String\nName   MemberType Definition\nLength Property   int Length {get;}",
+            "instruction": "Find string properties.",
+            "explanation": "Length reports character count."
+          },
+          {
+            "command": "'Agent'.ToUpper()",
+            "output": "AGENT",
+            "instruction": "Invoke a non-mutating string method.",
+            "explanation": "The method returns a new uppercase string."
+          }
+        ],
+        "challenge": {
+          "prompt": "Return the Length property of the string Contoso.",
+          "command": "'Contoso'.Length",
+          "output": "7",
+          "hint": "Use dot-property notation; no parentheses needed after Length.",
+          "explanation": "Length is data; methods use parentheses."
+        },
+        "realPractice": "Try Get-Member on the result of Get-Item -LiteralPath 'C:\\Windows\\notepad.exe' when present. Inspect property names without invoking methods."
+      },
+      "questions": [
+        {
+          "prompt": "What does Get-Member provide?",
+          "options": [
+            "A reboot status for every app",
+            "An executable's signature",
+            "Object type and member metadata"
+          ],
+          "answer": 2,
+          "explanation": "It inspects object shape."
+        },
+        {
+          "prompt": "What notation calls a method?",
+          "options": [
+            "Dot name followed by parentheses",
+            "A square bracket alone",
+            "A hyphen followed by noun"
+          ],
+          "answer": 0,
+          "explanation": "Method calls use parentheses."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Create your own inventory records",
+      "goal": "Represent observations as custom objects.",
+      "teaching": [
+        {
+          "heading": "A reporting record is an object",
+          "paragraphs": [
+            "PowerShell can construct objects from key-value definitions: [pscustomobject]@{ Name='Contoso'; Present=$true }. Each key becomes a named property and the value can be typed. This lets you combine observations from paths, services or installation checks into a predictable structure. The resulting record can be sorted, filtered, exported or serialized without reconstructing data from strings.",
+            "An object with an expected value is not automatically observed evidence. A record requires data from a real query; in this simulated lab the values are explicitly fictional. In production, distinguish ExpectedVersion from ObservedVersion and record error or unavailable evidence instead of manufacturing a successful state."
+          ]
+        },
+        {
+          "heading": "Start with simple schemas",
+          "paragraphs": [
+            "For application inventories, useful fields may include Product, Version, Source, Architecture, ObservedAt and Status. Choose readable names and consistent data types. Avoid reporting secrets or sensitive device identifiers. In detection scripts for Intune, there is a distinct reporting contract; outputting arbitrary diagnostic objects can be inappropriate there. You will learn that contract in later modules."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Inventory record",
+        "items": [
+          {
+            "label": "Product",
+            "detail": "Contoso Agent"
+          },
+          {
+            "label": "Present",
+            "detail": "Boolean true"
+          },
+          {
+            "label": "Version",
+            "detail": "2.0.0"
+          },
+          {
+            "label": "Source",
+            "detail": "Synthetic sample"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Construct and read a fictional application observation.",
+        "steps": [
+          {
+            "command": "$record = [pscustomobject]@{Name='Agent'; Present=$true}; $record",
+            "output": "Name  Present\n----  -------\nAgent True",
+            "instruction": "Create a structured record.",
+            "explanation": "The output table is a view of two properties."
+          },
+          {
+            "command": "$record = [pscustomobject]@{Name='Agent'; Version='2.0.0'}; $record.Version",
+            "output": "2.0.0",
+            "instruction": "Retrieve a named property.",
+            "explanation": "Version is a string in this example."
+          }
+        ],
+        "challenge": {
+          "prompt": "Create a custom object with Name='Agent' and Present=$false, then display Present.",
+          "command": "$record = [pscustomobject]@{Name='Agent'; Present=$false}; $record.Present",
+          "output": "False",
+          "hint": "Assign a [pscustomobject] with two keys.",
+          "explanation": "The result is the Boolean stored in the object."
+        },
+        "realPractice": "Build a personal inventory observation with Product, Present and Source. Label manually assigned values as sample, and inspect it with Get-Member."
+      },
+      "questions": [
+        {
+          "prompt": "Which notation creates a custom object?",
+          "options": [
+            "'Agent'.ToUpper()",
+            "[pscustomobject]@{Name='Agent'}",
+            "Get-Help Agent"
+          ],
+          "answer": 1,
+          "explanation": "The cast creates a structured record."
+        },
+        {
+          "prompt": "Why separate expected and observed versions?",
+          "options": [
+            "It guarantees successful installation",
+            "It automatically upgrades the software",
+            "To avoid conflating requirements with evidence"
+          ],
+          "answer": 2,
+          "explanation": "A desired state does not establish current state."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "How do you retrieve one object's Name property?",
+      "options": [
+        "$obj -Name",
+        "Get-Name $obj",
+        "$obj.Name"
+      ],
+      "answer": 2,
+      "explanation": "Use dot-property access."
+    },
+    {
+      "prompt": "Why avoid parsing the default table when objects are available?",
+      "options": [
+        "Objects are always native EXEs",
+        "Formatting can vary and omit properties",
+        "Tables always contain confidential data"
+      ],
+      "answer": 1,
+      "explanation": "Named properties provide reliable structured access."
+    },
+    {
+      "prompt": "What is a method?",
+      "options": [
+        "Callable object behavior",
+        "The last displayed column",
+        "An alias for a variable"
+      ],
+      "answer": 0,
+      "explanation": "Methods perform operations."
+    },
+    {
+      "prompt": "Which command discovers object members?",
+      "options": [
+        "Get-Verb",
+        "Get-Member",
+        "Get-Alias"
+      ],
+      "answer": 1,
+      "explanation": "Get-Member reports the type and members."
+    },
+    {
+      "prompt": "What is a custom object suitable for?",
+      "options": [
+        "Changing execution policy automatically",
+        "Guaranteeing an installed version",
+        "A structured inventory record"
+      ],
+      "answer": 2,
+      "explanation": "Objects can represent observations, not guarantee them."
+    }
+  ]
+}

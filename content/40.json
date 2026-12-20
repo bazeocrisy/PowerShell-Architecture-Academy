@@ -1,0 +1,353 @@
+{
+  "number": 40,
+  "title": "Idempotent scripts and safe changes",
+  "summary": "Design repeatable observe-compare-act-verify operations that converge on desired state.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Test-Path",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/test-path",
+      "note": "Path existence checks."
+    },
+    {
+      "title": "CmdletBinding attribute",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_functions_cmdletbindingattribute",
+      "note": "SupportsShouldProcess for advanced functions."
+    },
+    {
+      "title": "Advanced parameters",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_functions_advanced_parameters",
+      "note": "Common WhatIf and Confirm behavior."
+    },
+    {
+      "title": "Remediations",
+      "url": "https://learn.microsoft.com/intune/device-management/tools/deploy-remediations",
+      "note": "Detection and remediation workflow."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Idempotency and desired state",
+      "goal": "Distinguish repeating an operation from converging on the target.",
+      "teaching": [
+        {
+          "heading": "Describe state, not just an action",
+          "paragraphs": [
+            "An idempotent operation can be run repeatedly without further unintended changes after it has brought the target into the desired state. For endpoint management, an install wrapper should not repeatedly install an already-compliant app, and a remediation should avoid rewriting a correct configuration. Observe the existing evidence first, compare it against desired version or value, and do nothing if it already matches."
+          ]
+        },
+        {
+          "heading": "Design the state machine",
+          "paragraphs": [
+            "A path existing does not alone prove compliance; compare the actual version, desired registry data or content. Treat unreadable or ambiguous state separately from noncompliant state. After changing something, query it again and verify the postcondition. A failed change may leave partial state; rerunning must handle that safely. Logging the same attempt each run is intentional evidence, but business-state side effects should not grow unnecessarily."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Convergence cycle",
+        "items": [
+          {
+            "label": "Observe",
+            "detail": "Read current evidence"
+          },
+          {
+            "label": "Compare",
+            "detail": "Desired vs actual"
+          },
+          {
+            "label": "Act",
+            "detail": "Change only if needed"
+          },
+          {
+            "label": "Verify",
+            "detail": "Read again and validate"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture desired version is 2.0 and actual version is 2.0.",
+        "steps": [
+          {
+            "command": "$actual = [version]\"2.0\"; $desired = [version]\"2.0\"; $actual -ge $desired",
+            "output": "True",
+            "instruction": "Compare minimum required version.",
+            "explanation": "The app already meets policy."
+          },
+          {
+            "command": "if ($actual -ge $desired) { \"No change\" } else { \"Would update\" }",
+            "output": "No change",
+            "instruction": "Choose the no-op branch.",
+            "explanation": "Idempotency avoids an unnecessary operation."
+          }
+        ],
+        "challenge": {
+          "prompt": "Set actual to 1.0 and desired to 2.0; display No change or Would update with the same conditional.",
+          "command": "$actual = [version]\"1.0\"; $desired = [version]\"2.0\"; if ($actual -ge $desired) { \"No change\" } else { \"Would update\" }",
+          "output": "Would update",
+          "hint": "Use -ge to test minimum version.",
+          "explanation": "An older version needs the documented update pathway."
+        },
+        "realPractice": "In a VM, test the condition with absent, below-minimum, equal, higher and unparseable version fixtures. Do not actually install software."
+      },
+      "questions": [
+        {
+          "prompt": "A compliant device receives the same script twice. What should the second run do?",
+          "options": [
+            "Always reinstall.",
+            "Delete diagnostic evidence.",
+            "Avoid unnecessary state change."
+          ],
+          "answer": 2,
+          "explanation": "Idempotent design no-ops when state already matches."
+        },
+        {
+          "prompt": "What should follow a necessary change?",
+          "options": [
+            "Always assume success.",
+            "Re-read state and verify the postcondition.",
+            "Disable future checks."
+          ],
+          "answer": 1,
+          "explanation": "Change result is not proof of desired state."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3
+      ]
+    },
+    {
+      "title": "WhatIf and ShouldProcess",
+      "goal": "Preview supported changes and separate read-only inspection from action.",
+      "teaching": [
+        {
+          "heading": "Supported dry-run",
+          "paragraphs": [
+            "Many modifying PowerShell cmdlets expose -WhatIf to report intended actions without performing them. This works only when the command implements ShouldProcess correctly; it is not a universal sandbox and does not undo arbitrary .NET or native program actions. A function decorated with [CmdletBinding(SupportsShouldProcess)] gains -WhatIf and -Confirm. Code must guard its mutation using $PSCmdlet.ShouldProcess(target, action)."
+          ]
+        },
+        {
+          "heading": "Preview still needs reasoning",
+          "paragraphs": [
+            "Keep read-only evidence checks outside the mutation guard; only mutate after deciding a change is needed and ShouldProcess returns true. Avoid prompting unattended software deployments by design and test parameters thoroughly. WhatIf output proves the guarded branch planned a change, not that the actual modification would succeed or that all calls are safe. Native installers have their own supported simulation modes, if any."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Change gate",
+        "items": [
+          {
+            "label": "Read",
+            "detail": "Inspect target"
+          },
+          {
+            "label": "Condition",
+            "detail": "Is a change needed?"
+          },
+          {
+            "label": "ShouldProcess",
+            "detail": "Preview or authorize"
+          },
+          {
+            "label": "Action",
+            "detail": "Only execute inside the guard"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "C:\\Lab exists; marker.txt is absent. All mutations simulated.",
+        "steps": [
+          {
+            "command": "New-Item -Path C:\\Lab\\marker.txt -ItemType File -WhatIf",
+            "output": "What if: Performing the operation \"Create File\" on target \"Destination: C:\\Lab\\marker.txt\".",
+            "instruction": "Preview creation without performing it.",
+            "explanation": "WhatIf uses the cmdlet’s dry-run support."
+          },
+          {
+            "command": "Test-Path -LiteralPath C:\\Lab\\marker.txt",
+            "output": "False",
+            "instruction": "Confirm file remains absent.",
+            "explanation": "Preview did not create it."
+          }
+        ],
+        "challenge": {
+          "prompt": "Preview creation of a new folder named C:\\Lab\\Output.",
+          "command": "New-Item -Path C:\\Lab\\Output -ItemType Directory -WhatIf",
+          "output": "What if: Performing the operation \"Create Directory\" on target \"Destination: C:\\Lab\\Output\".",
+          "hint": "Use -ItemType Directory and -WhatIf.",
+          "explanation": "The proposed change is displayed but not executed."
+        },
+        "realPractice": "Use a unique temp directory and a supported WhatIf cmdlet. Do not assume third-party executables honor this PowerShell parameter."
+      },
+      "questions": [
+        {
+          "prompt": "Does -WhatIf prevent arbitrary native executable effects?",
+          "options": [
+            "No; only commands implementing it properly support the preview.",
+            "Yes, every process is safe.",
+            "Only if run as admin."
+          ],
+          "answer": 0,
+          "explanation": "WhatIf is not a process isolation boundary."
+        },
+        {
+          "prompt": "What must a custom ShouldProcess function do?",
+          "options": [
+            "Only declare the attribute and mutate unconditionally.",
+            "Use exit 0 before action.",
+            "Guard mutations behind $PSCmdlet.ShouldProcess."
+          ],
+          "answer": 2,
+          "explanation": "The guard ensures preview actually skips the mutation."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Repeat-safe detection and repair",
+      "goal": "Connect detection, repair, verification and honest failure.",
+      "teaching": [
+        {
+          "heading": "A paired workflow",
+          "paragraphs": [
+            "In Intune Remediations, a detection script reports an issue using exit 1. The remediation script runs only when the detection contract indicates an issue. The repair must independently recheck the target because state may change between detection and remediation. Change the narrow target only if needed, then verify. Never use the Win32 app detection positive stdout contract as though it were the Remediations trigger."
+          ]
+        },
+        {
+          "heading": "Build a small controlled example",
+          "paragraphs": [
+            "Use a harmless fictional setting such as a marker file or string. A detection check returns a status, the repair ensures the desired state, then a later check should report healthy. Simulate absent, already compliant, failed and unknown preconditions. Keep logs and avoid automatic destructive fallback. Treat failure as failure: if creation fails, do not print repaired simply because the branch executed. When implementing a real file-based repair, use an approved safe path and ErrorAction Stop."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Paired operation",
+        "items": [
+          {
+            "label": "Check",
+            "detail": "Issue? exit 1"
+          },
+          {
+            "label": "Repair",
+            "detail": "Recheck and change only if needed"
+          },
+          {
+            "label": "Verify",
+            "detail": "Healthy? exit 0"
+          },
+          {
+            "label": "Next run",
+            "detail": "No-op when compliant"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture $present initially false; variable models a harmless marker.",
+        "steps": [
+          {
+            "command": "$present = $false; if ($present) { \"Healthy\" } else { \"Issue\" }",
+            "output": "Issue",
+            "instruction": "Simulate issue detection.",
+            "explanation": "Remediations would use exit 1 in this branch."
+          },
+          {
+            "command": "if (-not $present) { $present = $true; \"Changed\" } else { \"No change\" }; $present",
+            "output": "Changed\nTrue",
+            "instruction": "Simulate change and verify the resulting state.",
+            "explanation": "The model converges to desired presence."
+          }
+        ],
+        "challenge": {
+          "prompt": "With the now-true $present variable, reverse the branch test: when already present print No change; otherwise set true and print Changed. Display $present afterward.",
+          "command": "if ($present) { \"No change\" } else { $present = $true; \"Changed\" }; $present",
+          "output": "No change\nTrue",
+          "hint": "Use if ($present) rather than if (-not $present), and reverse the branches.",
+          "explanation": "The repair no-ops and verification remains true."
+        },
+        "realPractice": "Create a new dedicated temp directory on a personal VM and implement check, optional marker creation, and verification. Run twice and confirm the second run does not change the marker. Keep outside any managed tenant."
+      },
+      "questions": [
+        {
+          "prompt": "Why should remediation recheck before changing state?",
+          "options": [
+            "To cause repeated writes.",
+            "State may have changed since detection.",
+            "To skip verification afterward."
+          ],
+          "answer": 1,
+          "explanation": "A fresh observation prevents stale decisions."
+        },
+        {
+          "prompt": "What signals a healthy result in a simple Remediations check?",
+          "options": [
+            "Exit 1.",
+            "Exit 3010.",
+            "Exit 0."
+          ],
+          "answer": 2,
+          "explanation": "Exit 1 indicates the targeted issue requiring repair."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which phrase best describes an idempotent repair?",
+      "options": [
+        "Repeated runs always install again.",
+        "Repeated runs converge without unnecessary additional state changes.",
+        "Repeated runs ignore failures."
+      ],
+      "answer": 1,
+      "explanation": "Idempotency concerns the resulting state."
+    },
+    {
+      "prompt": "Which criterion is better for an app minimum version?",
+      "options": [
+        "Check only folder existence.",
+        "Check the app icon.",
+        "Read actual valid version and compare to target."
+      ],
+      "answer": 2,
+      "explanation": "Existence alone may not show required version."
+    },
+    {
+      "prompt": "What does a supported WhatIf run prove?",
+      "options": [
+        "The command reported intended actions without performing them.",
+        "Every external tool is simulated.",
+        "The change will definitely succeed."
+      ],
+      "answer": 0,
+      "explanation": "Preview does not guarantee real mutation success."
+    },
+    {
+      "prompt": "What does a second repair run against compliant state ideally report?",
+      "options": [
+        "Changed again even though correct.",
+        "Unknown regardless of evidence.",
+        "No change and verified healthy."
+      ],
+      "answer": 2,
+      "explanation": "No-op behavior is a core regression test."
+    },
+    {
+      "prompt": "If the repair fails to establish target state, what should it report?",
+      "options": [
+        "Success because it launched.",
+        "An honest failure/unknown status per documented contract.",
+        "Healthy because the command was attempted."
+      ],
+      "answer": 1,
+      "explanation": "Postcondition verification must govern the result."
+    }
+  ]
+}

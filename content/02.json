@@ -1,0 +1,369 @@
+{
+  "number": 2,
+  "title": "Cmdlets: verb, noun and intent",
+  "summary": "Read command names like a language; distinguish investigation from system changes and recognize command types.",
+  "minutes": 50,
+  "sources": [
+    {
+      "title": "What is a PowerShell command?",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/powershell-commands",
+      "note": "Native commands, modules and naming."
+    },
+    {
+      "title": "Approved verbs",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/developer/cmdlet/approved-verbs-for-windows-powershell-commands",
+      "note": "Standard verbs and intended actions."
+    },
+    {
+      "title": "Discover PowerShell",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/discover-powershell",
+      "note": "Using discovery to identify commands."
+    },
+    {
+      "title": "Get-Command",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/get-command",
+      "note": "Identify commands and command types."
+    },
+    {
+      "title": "Get-Service",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-service?view=powershell-5.1",
+      "note": "Service query behavior"
+    },
+    {
+      "title": "Get-Process",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-process?view=powershell-5.1",
+      "note": "Process query behavior"
+    }
+  ],
+  "sections": [
+    {
+      "title": "The anatomy of a command",
+      "goal": "Translate names into actions and targets.",
+      "teaching": [
+        {
+          "heading": "Read from left to right",
+          "paragraphs": [
+            "When you see Get-Process, divide the name at the hyphen. Get is the action; Process is the resource. The command asks the operating system for information about running processes. Get-Service asks about service objects, not installed application records. These names suggest purpose rather than hiding the action in an arbitrary abbreviation.",
+            "A cmdlet is a PowerShell-native command. It runs inside the PowerShell session and can return structured objects: records with named properties and sometimes methods. This is different from a standalone application such as msiexec.exe, which is launched as a separate executable. PowerShell can invoke either, but their argument rules and output behavior can differ."
+          ]
+        },
+        {
+          "heading": "Use verbs to predict behavior",
+          "paragraphs": [
+            "Get and Test are generally investigation verbs; New, Set, Remove and Restart signal changes or actions. Never assume a command is harmless from its name alone; inspect help and understand its parameters before use. For Win32 deployment, inspect installed state before writing an installation wrapper. An installation command does not prove installation succeeded; later modules will tie commands to detection evidence."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Decode a name",
+        "items": [
+          {
+            "label": "Get",
+            "detail": "Retrieve information"
+          },
+          {
+            "label": "–",
+            "detail": "Separates action from resource"
+          },
+          {
+            "label": "Process",
+            "detail": "Resource being inspected"
+          },
+          {
+            "label": "Result",
+            "detail": "Process object(s) on the pipeline"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "You are diagnosing a fictional laptop, not changing its state.",
+        "steps": [
+          {
+            "command": "Get-Process -Name explorer",
+            "output": "Handles  NPM(K)   PM(K)   WS(K)    CPU(s)     Id  SI ProcessName\n    862      41   45200   76300      1.31   4296   1 explorer",
+            "instruction": "Inspect the desktop shell's running process.",
+            "explanation": "-Name limits the query; the columns represent properties of a process, not proof of an installed app."
+          },
+          {
+            "command": "Get-Service -Name Spooler",
+            "output": "Status   Name     DisplayName\n------   ----     -----------\nRunning  Spooler  Print Spooler",
+            "instruction": "Inspect the print spooler service.",
+            "explanation": "This reports service state, which can be Running, Stopped, or another service status."
+          }
+        ],
+        "challenge": {
+          "prompt": "Use the command for retrieving the Windows Update service by its short name wuauserv.",
+          "command": "Get-Service -Name wuauserv",
+          "output": "Status   Name      DisplayName\nStopped  wuauserv  Windows Update",
+          "hint": "Get-Service with -Name and the service's short name.",
+          "explanation": "A stopped service is a state observation, not a diagnosis or proof of a patch failure."
+        },
+        "realPractice": "In a personal Windows session, run Get-Process -Name explorer and Get-Service -Name wuauserv. Results vary by device and current state. Do not start or stop services."
+      },
+      "questions": [
+        {
+          "prompt": "What does Process identify in Get-Process?",
+          "options": [
+            "The action",
+            "A parameter",
+            "The resource queried"
+          ],
+          "answer": 2,
+          "explanation": "The noun identifies the resource."
+        },
+        {
+          "prompt": "Which command best begins a service investigation without a planned change?",
+          "options": [
+            "Restart-Service",
+            "Set-Service",
+            "Get-Service"
+          ],
+          "answer": 2,
+          "explanation": "Retrieve state before making changes."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Command discovery by verb and noun",
+      "goal": "Find relevant cmdlets instead of guessing.",
+      "teaching": [
+        {
+          "heading": "Search the available command catalog",
+          "paragraphs": [
+            "PowerShell can enumerate command metadata using Get-Command. Its -Verb parameter searches for the action part of a PowerShell command name and -Noun searches for the resource part. Wildcards such as * allow partial search. For example Get-Command -Verb Get -Noun Service limits results to retrievers related to services. It returns metadata about the command itself, not the service's operational state.",
+            "Available commands differ by session, installed modules, PowerShell version and operating system. Microsoft publishes official approved verbs; Get-Verb is an easy way to explore those verbs. You do not need to memorize hundreds of names. Instead learn how to search and verify."
+          ]
+        },
+        {
+          "heading": "Recognize command output before execution",
+          "paragraphs": [
+            "A discovery result often includes Name, CommandType, Version and Source. The Source may show the module containing a cmdlet. A named command can be absent on a machine with a different runtime, so verify both environments before assuming a sample script will run under Intune. The course uses Windows PowerShell-compatible examples unless a feature explicitly needs newer PowerShell."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "From intent to action",
+        "items": [
+          {
+            "label": "Intent",
+            "detail": "List services"
+          },
+          {
+            "label": "Search",
+            "detail": "Get-Command -Noun Service"
+          },
+          {
+            "label": "Confirm",
+            "detail": "Get-Service is available"
+          },
+          {
+            "label": "Run",
+            "detail": "Get-Service -Name Spooler"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Find a command for a service investigation, then compare discovery and actual results.",
+        "steps": [
+          {
+            "command": "Get-Command -Verb Get -Noun Service",
+            "output": "CommandType Name        Version Source\nCmdlet      Get-Service  3.1.0.0 Microsoft.PowerShell.Management",
+            "instruction": "Search the command catalog by verb and noun.",
+            "explanation": "This returns command metadata; no services are queried."
+          },
+          {
+            "command": "Get-Command -Verb Test | Select-Object -First 3 Name",
+            "output": "Name\n----\nTest-Connection\nTest-Path\nTest-WSMan",
+            "instruction": "Inspect a sample of Test commands.",
+            "explanation": "The first three commands may differ by session; Test-Path is useful for presence checks."
+          }
+        ],
+        "challenge": {
+          "prompt": "Search for commands with the Get verb and Item noun.",
+          "command": "Get-Command -Verb Get -Noun Item",
+          "output": "CommandType Name     Version Source\nCmdlet      Get-Item 3.1.0.0 Microsoft.PowerShell.Management",
+          "hint": "Use both -Verb and -Noun.",
+          "explanation": "Get-Item is a candidate for inspecting file system or Registry objects."
+        },
+        "realPractice": "Run Get-Command -Noun *Service* on a personal Windows PowerShell session. Compare the verbs and read names aloud, distinguishing investigative from changing commands."
+      },
+      "questions": [
+        {
+          "prompt": "Does Get-Command -Noun Service retrieve every installed service?",
+          "options": [
+            "Yes, it lists services and statuses",
+            "It restarts services",
+            "No, it retrieves matching commands"
+          ],
+          "answer": 2,
+          "explanation": "Get-Command searches commands; Get-Service retrieves services."
+        },
+        {
+          "prompt": "Why might a command found in Microsoft documentation be absent locally?",
+          "options": [
+            "The runtime or installed module may differ",
+            "The noun must be plural",
+            "The command always requires administrator rights"
+          ],
+          "answer": 0,
+          "explanation": "Command availability depends on installed modules, runtime and OS."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Native executable, alias, function or cmdlet?",
+      "goal": "Identify which kind of command PowerShell will invoke.",
+      "teaching": [
+        {
+          "heading": "Not every command is a cmdlet",
+          "paragraphs": [
+            "A shell accepts aliases, functions, cmdlets, scripts and external executables. An alias is another name for a command, such as gci for Get-ChildItem. A function is named PowerShell code. An external executable like whoami.exe is a separate program; it may write text to stdout and provide a process exit code. Cmdlets can return objects directly to the PowerShell pipeline.",
+            "A name can resolve to more than one kind of command. PowerShell resolves commands according to precedence rules, and aliases can hide a command. Get-Command with -All lets you inspect alternatives. To be unambiguous in a deployment script, use full cmdlet names and explicit executable names or verified trusted paths."
+          ]
+        },
+        {
+          "heading": "Why this belongs in packaging",
+          "paragraphs": [
+            "An installer is commonly an external executable. A wrapper is commonly a PowerShell script. A log may come from either. You will eventually separate wrapper success, installer exit status and actual detection. Get-Command is a safe first step; the returned Path or Source helps determine what will run. It does not establish binary signature, provenance or suitability on its own."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Command kinds",
+        "items": [
+          {
+            "label": "Cmdlet",
+            "detail": "Get-Process: native PowerShell"
+          },
+          {
+            "label": "Alias",
+            "detail": "gci: shorthand name"
+          },
+          {
+            "label": "Function",
+            "detail": "User-defined reusable statements"
+          },
+          {
+            "label": "Application",
+            "detail": "whoami.exe: separate program"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Classify a cmdlet and a native Windows executable.",
+        "steps": [
+          {
+            "command": "Get-Command Get-Process",
+            "output": "CommandType Name        Version Source\nCmdlet      Get-Process 3.1.0.0 Microsoft.PowerShell.Management",
+            "instruction": "Identify the type of Get-Process.",
+            "explanation": "This is a native cmdlet."
+          },
+          {
+            "command": "Get-Command whoami.exe",
+            "output": "CommandType Name       Version Source\nApplication whoami.exe 10.0    C:\\Windows\\System32\\whoami.exe",
+            "instruction": "Inspect the executable resolution.",
+            "explanation": "Application indicates an external executable; the printed path is illustrative."
+          }
+        ],
+        "challenge": {
+          "prompt": "Use Get-Command to display the command metadata for Get-ChildItem, including its command type.",
+          "command": "Get-Command Get-ChildItem",
+          "output": "CommandType Name          Version Source\nCmdlet      Get-ChildItem 3.1.0.0 Microsoft.PowerShell.Management",
+          "hint": "Use the full cmdlet name as input to Get-Command.",
+          "explanation": "The command comes from a PowerShell module."
+        },
+        "realPractice": "In a personal Windows session, compare Get-Command Get-Process with Get-Command whoami.exe. Verify the names and paths. No need to execute an installer."
+      },
+      "questions": [
+        {
+          "prompt": "What does Application mean in command metadata?",
+          "options": [
+            "A service has installed correctly",
+            "An external executable is selected",
+            "A PowerShell alias is selected"
+          ],
+          "answer": 1,
+          "explanation": "CommandType Application means native program, not successful installation."
+        },
+        {
+          "prompt": "Why use full cmdlet names in deployment scripts?",
+          "options": [
+            "They bypass access controls",
+            "They improve readability and reduce alias ambiguity",
+            "They always run faster"
+          ],
+          "answer": 1,
+          "explanation": "Explicit names make scripts more portable and reviewable."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3,
+        5
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "You want to view live process records. Best command?",
+      "options": [
+        "Get-Command",
+        "Get-Verb",
+        "Get-Process"
+      ],
+      "answer": 2,
+      "explanation": "Get-Process queries processes."
+    },
+    {
+      "prompt": "Which part of Get-Item is the action?",
+      "options": [
+        "Item",
+        "The hyphen",
+        "Get"
+      ],
+      "answer": 2,
+      "explanation": "The verb identifies intent."
+    },
+    {
+      "prompt": "What does Get-Command -Verb Get -Noun Service show?",
+      "options": [
+        "A service state table",
+        "All external EXEs",
+        "Matching command metadata"
+      ],
+      "answer": 2,
+      "explanation": "Discovery is about commands."
+    },
+    {
+      "prompt": "What does Get-Command whoami.exe reveal?",
+      "options": [
+        "The current identity itself",
+        "A registry detection result",
+        "Resolution of an external executable"
+      ],
+      "answer": 2,
+      "explanation": "Get-Command inspects command resolution."
+    },
+    {
+      "prompt": "What is the safest first response to an unfamiliar Set command?",
+      "options": [
+        "Assume it only reads",
+        "Read help and understand the effect before execution",
+        "Run it as SYSTEM"
+      ],
+      "answer": 1,
+      "explanation": "Changing verbs imply potential state changes."
+    }
+  ]
+}

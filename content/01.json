@@ -1,0 +1,485 @@
+{
+  "number": 1,
+  "title": "Understand PowerShell",
+  "summary": "Learn what PowerShell does, how it talks to Windows and how to safely read your first commands.",
+  "minutes": 60,
+  "sources": [
+    {
+      "title": "PowerShell overview",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/overview",
+      "note": "What makes PowerShell a shell and automation language."
+    },
+    {
+      "title": "Windows PowerShell versus PowerShell",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/what-is-windows-powershell",
+      "note": "Runtime differences and platform compatibility."
+    },
+    {
+      "title": "What is a cmdlet?",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/powershell-commands",
+      "note": "Verb-Noun naming and native commands."
+    },
+    {
+      "title": "Discover PowerShell",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/discover-powershell",
+      "note": "Find commands and inspect their output."
+    },
+    {
+      "title": "PowerShell environment provider",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_provider",
+      "note": "Environment variables and the Env: drive."
+    },
+    {
+      "title": "Windows Terminal overview",
+      "url": "https://learn.microsoft.com/en-us/windows/terminal/",
+      "note": "The terminal application and shells."
+    },
+    {
+      "title": "Get-Service",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-service?view=powershell-5.1",
+      "note": "Read service state."
+    },
+    {
+      "title": "Get-Process",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-process?view=powershell-5.1",
+      "note": "Read process information."
+    },
+    {
+      "title": "Get-Member",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-member?view=powershell-5.1",
+      "note": "Inspect object members."
+    },
+    {
+      "title": "Intune Win32 app detection",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Why output and exit status matter for application detection."
+    },
+    {
+      "title": "About automatic variables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_automatic_variables?view=powershell-5.1",
+      "note": "PowerShell version information and automatic variables."
+    },
+    {
+      "title": "Get-Location",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-location?view=powershell-5.1",
+      "note": "Inspect the current working location."
+    },
+    {
+      "title": "whoami",
+      "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/whoami",
+      "note": "Identify the executing Windows account."
+    },
+    {
+      "title": "Test-Path",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/test-path?view=powershell-5.1",
+      "note": "Check whether a specified path exists."
+    },
+    {
+      "title": "Get-ChildItem",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-childitem?view=powershell-5.1",
+      "note": "List items in a location."
+    }
+  ],
+  "sections": [
+    {
+      "title": "What PowerShell actually is",
+      "goal": "Understand the relationship between you, a terminal, a shell and Windows.",
+      "originalHTML": "\n<h3>Start with the problem, not the command</h3><p>Imagine you are asked to check whether a service or process exists on a Windows computer. You can open a graphical management tool, navigate through menus and read the screen. That is a perfectly valid way to administer one computer. But the same work across hundreds of endpoints quickly becomes repetitive. A command is a precise instruction that can be repeated, observed and recorded.</p><p>PowerShell is both an interactive command environment and a language for automation. When you type a command, the PowerShell engine interprets it, invokes the requested operation and returns information or an error. You can run commands individually to investigate a problem, then later combine them into a script (a text file containing instructions).</p>\n<div class=\"diagram\"><div><strong>1 · Terminal</strong><small>Windows Terminal or a console window displays your input and output.</small></div><div><strong>2 · Shell</strong><small>PowerShell interprets your instruction and invokes the command.</small></div><div><strong>3 · Windows</strong><small>The underlying system exposes processes, services, files and more.</small></div></div>\n<h3>Terminal, shell and operating system are different things</h3><p>Windows Terminal is a host application. It can open profiles for Windows PowerShell, PowerShell 7, Command Prompt and other shells. CMD and PowerShell have their own syntax and command behavior. Windows itself is the operating system. Opening a new Terminal tab does not automatically change Windows or give you administrator permissions.</p>\n<div class=\"tablewrap\"><table><thead><tr><th>Tool</th><th>Role</th><th>Example</th></tr></thead><tbody><tr><td>Windows Terminal</td><td>Hosts a shell session</td><td>A tab displaying a PowerShell prompt</td></tr><tr><td>Command Prompt</td><td>Traditional command shell</td><td><code>dir</code></td></tr><tr><td>PowerShell</td><td>Shell and scripting engine</td><td><code>Get-Process</code></td></tr><tr><td>Windows</td><td>Operating system</td><td>Manages the running process list</td></tr></tbody></table></div>\n<h3>Open your first real PowerShell session</h3><p>On a personal Windows test computer, open Start, search for <strong>Windows PowerShell</strong>, and select the normal application. You do not need to choose Run as administrator for our introductory read-only exercises. Alternatively, open Windows Terminal and select the Windows PowerShell profile if it is available. Type a command at the prompt and press Enter. PowerShell remains open so you can run another command; close its window or type <code>exit</code> when finished. No real machine is required to finish this browser lesson.</p><h3>What happens when I press Enter?</h3><p>The prompt tells you where you are. In <code>PS C:\\Lab&gt;</code>, PS identifies the style of the prompt and C:\\Lab is a current location. It is not part of the command: type only the text after the &gt; character. When you submit <code>Get-Process</code>, PowerShell retrieves running process information; it does not install an application or terminate processes.</p><div class=\"note\">Enterprise connection: before building an application detection script, you must know the difference between asking Windows for information and changing Windows.</div>",
+      "sourceIndexes": [
+        0,
+        2,
+        5
+      ],
+      "lab": {
+        "scenario": "LAB-PC01 · Windows PowerShell 5.1 · read-only fixture",
+        "steps": [
+          {
+            "command": "Get-Location",
+            "instruction": "Find the current location.",
+            "explanation": "PowerShell displays a path; this is the working location, not necessarily the location of every installed application.",
+            "output": "Path\n----\nC:\\Lab"
+          },
+          {
+            "command": "Get-Process",
+            "instruction": "Request running process information.",
+            "explanation": "Read the ProcessName column. A process is a running instance, not proof of a registered installation.",
+            "output": "Handles   Id   ProcessName\n-------   --   -----------\n    842 1250   explorer\n    457 2140   notepad\n    156 3502   powershell"
+          }
+        ],
+        "challenge": {
+          "command": "Get-Service",
+          "prompt": "Without copying the previous commands, request service information.",
+          "hint": "Think of Get followed by the singular noun Service.",
+          "explanation": "Get-Service returns service objects. Here the Status, Name and DisplayName columns allow you to distinguish services; a stopped service alone does not establish a problem.",
+          "output": "Status    Name      DisplayName\n------    ----      -----------\nRunning   EventLog  Windows Event Log\nStopped   Spooler   Print Spooler\nStopped   wuauserv  Windows Update"
+        },
+        "realPractice": "On a personal Windows test computer, open Windows PowerShell normally and try these read-only commands. Expect results specific to your computer."
+      },
+      "questions": [
+        {
+          "prompt": "Which component interprets a PowerShell command?",
+          "options": [
+            "Windows Terminal",
+            "The PowerShell engine",
+            "The physical keyboard"
+          ],
+          "answer": 1,
+          "explanation": "A terminal hosts a session; the shell interprets the instruction."
+        },
+        {
+          "prompt": "What does Get-Process do?",
+          "options": [
+            "Installs an application",
+            "Terminates every process",
+            "Reads running process information"
+          ],
+          "answer": 2,
+          "explanation": "A Get command retrieves information in this case; it does not change the process state."
+        }
+      ]
+    },
+    {
+      "title": "Know your PowerShell environment",
+      "goal": "Distinguish Windows PowerShell 5.1 and PowerShell 7, and recognize your running context.",
+      "originalHTML": "\n<h3>Two PowerShell products, not one interchangeable executable</h3><p>Windows PowerShell 5.1 is the Windows-only edition included with Windows. It runs on .NET Framework. The newer PowerShell line (7.x) uses modern .NET, is cross-platform and is installed separately. Both use a similar language, but some modules and behaviors differ. An Intune script should be tested with the same edition and architecture that will actually execute it.</p>\n<div class=\"diagram\"><div><strong>5.1</strong><small>powershell.exe<br>Windows · .NET Framework</small></div><div><strong>7.x</strong><small>pwsh.exe<br>Modern .NET · multiple OSes</small></div><div><strong>Intune</strong><small>Check the execution settings; don't assume a local terminal matches managed execution.</small></div></div>\n<h3>What are variables and environment variables?</h3><p>A variable is a named value that you can reference later. PowerShell variable names start with a dollar sign. <code>$PSVersionTable</code> is an automatic variable containing version information. Its display includes PSVersion and PSEdition; these are evidence about your current engine. <code>$env:SystemRoot</code> reads an environment variable. The <code>env:</code> prefix accesses environment information, not a folder named env on C:.</p><p>Many paths vary by environment. For example, SystemRoot often contains C:\\Windows, but relying on the environment value is more portable than assuming an absolute path. USERPROFILE reflects the account running the process; it does not necessarily refer to the employee currently signed in.</p>\n<div class=\"tablewrap\"><table><thead><tr><th>Expression</th><th>Example lab value</th><th>Why it matters</th></tr></thead><tbody><tr><td><code>$PSVersionTable</code></td><td>5.1 / Desktop</td><td>Interpreter compatibility</td></tr><tr><td><code>$env:SystemRoot</code></td><td>C:\\Windows</td><td>Find the Windows directory</td></tr><tr><td><code>$env:USERPROFILE</code></td><td>C:\\Users\\LabUser</td><td>Execution account profile</td></tr><tr><td><code>$env:ProgramData</code></td><td>C:\\ProgramData</td><td>Common machine-wide application data</td></tr></tbody></table></div>\n<h3>Permissions and context</h3><p>Running a command interactively under your user account is different from running it elevated or as a service account. Administrator elevation changes available privileges. SYSTEM is a distinct Windows security identity; it is not simply the user running as administrator. A detection script that looks in the current user's profile may inspect the wrong account when deployed in SYSTEM context. To identify the actual Windows security account in a real session, run the read-only external command <code>whoami</code>. Compare its result with your profile path; the profile path alone is not proof of identity. We will study this more deeply later.</p><div class=\"note\">For Module 1, use read-only commands. Do not open an elevated window unnecessarily. In the simulator, all identities and values are fictional.</div>",
+      "sourceIndexes": [
+        1,
+        4,
+        10,
+        12
+      ],
+      "lab": {
+        "scenario": "LAB-PC01 · Windows PowerShell 5.1 · read-only fixture",
+        "steps": [
+          {
+            "command": "$PSVersionTable",
+            "instruction": "Read your PowerShell engine version.",
+            "explanation": "This lab represents Windows PowerShell 5.1 (Desktop).",
+            "output": "Name            Value\n----            -----\nPSVersion       5.1.26100.1\nPSEdition       Desktop\nCLRVersion      4.0.30319.42000"
+          },
+          {
+            "command": "$env:SystemRoot",
+            "instruction": "Read the Windows directory.",
+            "explanation": "The environment variable returns a string: C:\\Windows. It does not run an installer.",
+            "output": "C:\\Windows"
+          }
+        ],
+        "challenge": {
+          "command": "$env:USERPROFILE",
+          "prompt": "Discover the current execution account’s profile directory.",
+          "hint": "The environment variable is named USERPROFILE.",
+          "explanation": "USERPROFILE contains the path associated with the current process environment. Under SYSTEM it can differ from the signed-in user profile.",
+          "output": "C:\\Users\\LabUser"
+        },
+        "realPractice": "On a personal Windows test computer, open Windows PowerShell normally and try these read-only commands. Expect results specific to your computer."
+      },
+      "questions": [
+        {
+          "prompt": "Which executable normally starts PowerShell 7?",
+          "options": [
+            "cmd.exe",
+            "pwsh.exe",
+            "powershell.exe"
+          ],
+          "answer": 1,
+          "explanation": "pwsh.exe starts modern PowerShell; powershell.exe starts Windows PowerShell."
+        },
+        {
+          "prompt": "What does $env:USERPROFILE tell you?",
+          "options": [
+            "The profile in the current process environment",
+            "Always the signed-in employee profile",
+            "The OS build"
+          ],
+          "answer": 0,
+          "explanation": "A process can run under a different account than the interactive user."
+        }
+      ]
+    },
+    {
+      "title": "Anatomy of a command",
+      "goal": "Read command names, parameters, values and common arguments.",
+      "originalHTML": "\n<h3>A cmdlet has a name and can take parameters</h3><p>PowerShell commands often follow a Verb-Noun convention. A verb indicates what action is taken and a noun indicates the resource. Not every command is a cmdlet: a shell can also run scripts, functions and external programs such as executables. Learn the naming convention first, then use built-in discovery instead of guessing the syntax.</p>\n<div class=\"diagram\"><div><strong style=\"color:#1469b2\">Get</strong><small>Verb: retrieve information</small></div><div><strong style=\"color:#087749\">Service</strong><small>Noun: Windows service</small></div><div><strong>-Name Spooler</strong><small>Parameter and its value: select one service by name</small></div></div>\n<div class=\"code\">Get-Service -Name Spooler</div><p>The hyphen between Get and Service is part of the command name. The space before <code>-Name</code> separates the command from a parameter. The parameter name starts with a hyphen. Spooler is the internal service name, supplied as a parameter value. It is not the display name, which might be Print Spooler. A value with spaces often needs quotes: <code>Get-Service -DisplayName \"Print Spooler\"</code>.</p>\n<h3>Read before you run</h3><p><code>Get-Command</code> discovers commands. <code>Get-Help</code> explains usage, supported parameters, and examples. Some Windows PowerShell help may be minimal or outdated; consult the Microsoft Learn documentation when local help is incomplete. PowerShell cmdlet and parameter names are generally case-insensitive. Although abbreviations and aliases can work, use clear full names while learning and for readable enterprise scripts.</p>\n<div class=\"tablewrap\"><table><thead><tr><th>Command</th><th>Intent</th></tr></thead><tbody><tr><td><code>Get-Command Get-Service</code></td><td>Find the command</td></tr><tr><td><code>Get-Help Get-Service</code></td><td>Read usage and syntax</td></tr><tr><td><code>Get-Service -Name Spooler</code></td><td>Read one service</td></tr><tr><td><code>Get-Process -Name explorer</code></td><td>Read a named process</td></tr></tbody></table></div><div class=\"note warning\">Commands with verbs such as Stop, Remove, Set and New may change state. Learn the exact command, its scope and permissions before running it. The lab blocks all unrecognized commands.</div>",
+      "sourceIndexes": [
+        2,
+        3,
+        6,
+        7
+      ],
+      "lab": {
+        "scenario": "LAB-PC01 · Windows PowerShell 5.1 · read-only fixture",
+        "steps": [
+          {
+            "command": "Get-Command Get-Service",
+            "instruction": "Discover the command.",
+            "explanation": "CommandType Cmdlet confirms it is a native PowerShell command.",
+            "output": "CommandType Name         Version Source\n----------- ----         ------- ------\nCmdlet      Get-Service  3.1.0.0 Microsoft.PowerShell.Management"
+          },
+          {
+            "command": "Get-Help Get-Service",
+            "instruction": "Request help on the command.",
+            "explanation": "Read its syntax and parameter information before executing it.",
+            "output": "NAME\n    Get-Service\nSYNOPSIS\n    Gets Windows service information.\nSYNTAX (abbreviated)\n    Get-Service [-Name <String[]>]\n    Get-Service [-DisplayName <String[]>]\nFor complete syntax, see the Microsoft Learn reference."
+          },
+          {
+            "command": "Get-Service -Name Spooler",
+            "instruction": "Query the Print Spooler by service name.",
+            "explanation": "Stopped is a status, not automatically a fault. No service was started or stopped.",
+            "output": "Status    Name     DisplayName\n------    ----     -----------\nStopped   Spooler  Print Spooler"
+          }
+        ],
+        "challenge": {
+          "command": "Get-Process -Name explorer",
+          "prompt": "Retrieve information about the explorer process using a named parameter.",
+          "hint": "Use the Get-Process cmdlet and the Name parameter.",
+          "explanation": "The Name parameter selects explorer by process name. The Id is a runtime process identifier, not an installation identity.",
+          "output": "Handles   Id   ProcessName\n-------   --   -----------\n    842 1250   explorer"
+        },
+        "realPractice": "On a personal Windows test computer, open Windows PowerShell normally and try these read-only commands. Expect results specific to your computer."
+      },
+      "questions": [
+        {
+          "prompt": "In Get-Service -Name Spooler, what is -Name?",
+          "options": [
+            "The noun",
+            "The parameter",
+            "The service value"
+          ],
+          "answer": 1,
+          "explanation": "-Name identifies which parameter receives the value Spooler."
+        },
+        {
+          "prompt": "How can you learn whether a command supports a parameter?",
+          "options": [
+            "Run random variants as administrator",
+            "Use Get-Help or Microsoft Learn",
+            "Restart Windows"
+          ],
+          "answer": 1,
+          "explanation": "Consult the command reference first."
+        }
+      ]
+    },
+    {
+      "title": "Read the output: objects and evidence",
+      "goal": "Recognize structured output, properties, and the difference between display and data.",
+      "originalHTML": "\n<h3>PowerShell usually returns objects, not just text on a screen</h3><p>When you query a Windows service, the shell can return an object representing that service. An object is a structured item with properties (information about it) and methods (operations supported by it). The display you see in a terminal is a formatted view of selected properties. It does not necessarily show everything PowerShell knows.</p><div class=\"diagram\"><div><strong>Service object</strong><small>One structured item returned by Get-Service</small></div><div><strong>Properties</strong><small>Name = Spooler<br>Status = Stopped<br>DisplayName = Print Spooler</small></div><div><strong>Display</strong><small>A formatted table of selected properties</small></div></div>\n<h3>Inspect, then select</h3><p><code>Get-Member</code> lists properties and methods of the objects passed into it. The pipeline symbol <code>|</code> passes output from one command to a subsequent command. Think of it as passing the information along rather than copying a screenshot. <code>Select-Object</code> chooses which properties you want to display or pass along.</p><div class=\"code\">Get-Service -Name Spooler | Get-Member\nGet-Service -Name Spooler | Select-Object Name, Status</div>\n<p>Reading an output row carefully is more important than just seeing that a command returned something. A service with Stopped status can be normal if it is demand-started or intentionally disabled. Whether a process exists does not prove an application is installed for all users. Good enterprise detection requires evidence that matches the condition you are testing.</p>\n<h3>Why this matters for application engineering</h3><p>Later, you will read registry properties such as DisplayVersion, check a file version and determine the expected installed state. A script must evaluate the actual data and return a meaningful result, rather than rely on a string that happens to appear in a console. This module introduces the reasoning; later modules teach variables, operators, pipelines and detection scripts in detail.</p><div class=\"note\">The simulator shows a subset of object members for clarity. Real output can have more members or different formatting.</div>",
+      "sourceIndexes": [
+        0,
+        3,
+        6,
+        8
+      ],
+      "lab": {
+        "scenario": "LAB-PC01 · Windows PowerShell 5.1 · read-only fixture",
+        "steps": [
+          {
+            "command": "Get-Service -Name Spooler | Get-Member",
+            "instruction": "Inspect the type and selected members.",
+            "explanation": "The table shows Name as an alias property and Status as a property.",
+            "output": "TypeName: System.ServiceProcess.ServiceController\n\nName          MemberType\n----          ----------\nDisplayName   Property\nName          AliasProperty\nStatus        Property\nStart         Method\nStop          Method\n(Selected members for this simulation.)"
+          },
+          {
+            "command": "Get-Service -Name Spooler | Select-Object Name, Status",
+            "instruction": "Select two properties.",
+            "explanation": "The result is a narrower view of the data.",
+            "output": "Name     Status\n----     ------\nSpooler  Stopped"
+          }
+        ],
+        "challenge": {
+          "command": "Get-Service -Name Spooler | Select-Object DisplayName, Status",
+          "prompt": "Return only the display name and status.",
+          "hint": "Use Select-Object and list the two properties separated by a comma.",
+          "explanation": "Select-Object keeps the chosen properties; the service itself has not changed. This is how you produce a smaller evidence record.",
+          "output": "DisplayName    Status\n-----------    ------\nPrint Spooler  Stopped"
+        },
+        "realPractice": "On a personal Windows test computer, open Windows PowerShell normally and try these read-only commands. Expect results specific to your computer."
+      },
+      "questions": [
+        {
+          "prompt": "What is Status on a service object?",
+          "options": [
+            "A property",
+            "An installer",
+            "A shell"
+          ],
+          "answer": 0,
+          "explanation": "Status is information exposed by the object."
+        },
+        {
+          "prompt": "What does the pipeline pass to the next command in this example?",
+          "options": [
+            "A screenshot",
+            "Service objects",
+            "A new Windows installation"
+          ],
+          "answer": 1,
+          "explanation": "Native PowerShell commands can pass objects through a pipeline."
+        }
+      ]
+    },
+    {
+      "title": "Think like an endpoint administrator",
+      "goal": "Use evidence-first investigation, distinguish read-only from changes, and prepare for later deployment work.",
+      "originalHTML": "\n<h3>Start with three questions</h3><p>What am I trying to prove? Which environment am I running in? What evidence would establish the answer? These questions apply whether you are investigating one local device or designing detection that Intune will run repeatedly on managed devices.</p><div class=\"diagram\"><div><strong>Observe</strong><small>Inspect the engine, current path and running processes.</small></div><div><strong>Interpret</strong><small>Read properties and distinguish evidence from assumptions.</small></div><div><strong>Decide</strong><small>Choose a next step; do not change a device based on an unverified guess.</small></div></div>\n<h3>Files, paths, and execution</h3><p>Use <code>Get-Location</code> to see the current working location; use <code>Get-ChildItem</code> to list items there. <code>Test-Path</code> checks whether a stated path exists. A path with spaces should be quoted. A path existence check is not always enough for application detection: a folder might remain after removal. Later modules will teach how to combine file, version and registry evidence.</p><div class=\"code\">Get-ChildItem\nTest-Path 'C:\\ProgramData'\nTest-Path 'C:\\Lab\\Unknown.txt'</div>\n<h3>How this connects to Intune</h3><p>Win32 packaging typically wraps an installer and an installation command. Requirements establish eligibility, installation applies the change, and detection evaluates the intended outcome. Uninstallation is a separate action; it must be supported and tested. A command printing success is not automatically reliable evidence of installed state. Intune custom Win32 detection expects both a successful exit status and output, which we will study in later modules. Do not confuse that rule with remediation scripts, whose detection result has different semantics.</p>\n<div class=\"tablewrap\"><table><thead><tr><th>Stage</th><th>Question</th></tr></thead><tbody><tr><td>Requirements</td><td>Should this device receive the package?</td></tr><tr><td>Install</td><td>What command makes the change?</td></tr><tr><td>Detect</td><td>What evidence shows the intended state exists?</td></tr><tr><td>Log</td><td>What happened, when, and why?</td></tr><tr><td>Uninstall</td><td>How would we reverse a supported change?</td></tr></tbody></table></div>\n<div class=\"note warning\">Real-machine practice is optional. Open Windows PowerShell without administrator elevation and run only the read-only examples from Module 1. Your actual output will vary. Do not run commands on an employer-owned endpoint without authorization. No command in this browser is executed on a real operating system.</div>",
+      "sourceIndexes": [
+        0,
+        4,
+        7,
+        9,
+        11,
+        13,
+        14
+      ],
+      "lab": {
+        "scenario": "LAB-PC01 · Windows PowerShell 5.1 · read-only fixture",
+        "steps": [
+          {
+            "command": "Get-ChildItem",
+            "instruction": "List the contents of the fictional current folder.",
+            "explanation": "The sample folder contains Notes.txt and a Logs directory.",
+            "output": "Mode   Name\n----   ----\nd----- Logs\n-a---- Notes.txt"
+          },
+          {
+            "command": "Test-Path 'C:\\ProgramData'",
+            "instruction": "Check if the shared data folder exists.",
+            "explanation": "True means the path exists in this fixture, not that any specific application is installed.",
+            "output": "True"
+          }
+        ],
+        "challenge": {
+          "command": "Test-Path 'C:\\Lab\\Unknown.txt'",
+          "prompt": "Check whether a fictional file called Unknown.txt exists in C:\\Lab.",
+          "hint": "Use Test-Path and quote the complete path.",
+          "explanation": "False means the specified path was not found in the simulated fixture. This is useful evidence, but your real endpoint may differ.",
+          "output": "False"
+        },
+        "realPractice": "On a personal Windows test computer, open Windows PowerShell normally and try these read-only commands. Expect results specific to your computer."
+      },
+      "questions": [
+        {
+          "prompt": "A folder remains after uninstall. What does Test-Path alone prove?",
+          "options": [
+            "The application is fully installed",
+            "The folder exists",
+            "The vendor supports rollback"
+          ],
+          "answer": 1,
+          "explanation": "Existence of a folder is evidence about the folder only."
+        },
+        {
+          "prompt": "Where should you test an unfamiliar modifying command?",
+          "options": [
+            "An isolated lab with permissions and recovery",
+            "Every production endpoint first",
+            "A coworker’s computer without permission"
+          ],
+          "answer": 0,
+          "explanation": "Use a disposable controlled environment before deployment."
+        }
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which statement correctly identifies Windows Terminal?",
+      "options": [
+        "The PowerShell language",
+        "A host application for shell sessions",
+        "The Windows kernel"
+      ],
+      "answer": 1,
+      "explanation": "It hosts sessions; each shell interprets its own syntax."
+    },
+    {
+      "prompt": "Which executable corresponds to Windows PowerShell 5.1?",
+      "options": [
+        "pwsh.exe",
+        "powershell.exe",
+        "cmd.exe"
+      ],
+      "answer": 1,
+      "explanation": "Windows PowerShell 5.1 uses powershell.exe."
+    },
+    {
+      "prompt": "Which expression reveals the current PowerShell engine version?",
+      "options": [
+        "$PSVersionTable",
+        "$env:USERPROFILE",
+        "Get-Location"
+      ],
+      "answer": 0,
+      "explanation": "PSVersionTable provides current engine details."
+    },
+    {
+      "prompt": "What is the noun in Get-Service?",
+      "options": [
+        "Get",
+        "Name",
+        "Service"
+      ],
+      "answer": 2,
+      "explanation": "The noun identifies the resource; the verb indicates the action."
+    },
+    {
+      "prompt": "Which instruction retrieves the Spooler service by its internal name?",
+      "options": [
+        "Stop-Service Spooler",
+        "Get-Service -Name Spooler",
+        "Get-Process -Name Spooler"
+      ],
+      "answer": 1,
+      "explanation": "Get-Service is read-only and Name identifies the service."
+    },
+    {
+      "prompt": "You need to see supported parameters before using a command. What is the best first step?",
+      "options": [
+        "Run it as SYSTEM",
+        "Get-Help for the command",
+        "Change execution policy"
+      ],
+      "answer": 1,
+      "explanation": "Use help and documentation, not guesswork."
+    },
+    {
+      "prompt": "Which cmdlet inspects members of objects returned through a pipeline?",
+      "options": [
+        "Get-Location",
+        "Get-Member",
+        "Test-Path"
+      ],
+      "answer": 1,
+      "explanation": "Get-Member reveals properties and methods."
+    },
+    {
+      "prompt": "What does $env:SystemRoot return?",
+      "options": [
+        "The Windows directory value from the environment",
+        "A list of processes",
+        "The active user profile"
+      ],
+      "answer": 0,
+      "explanation": "It is an environment variable, commonly C:\\Windows."
+    },
+    {
+      "prompt": "Why might a script using USERPROFILE see a different path in Intune?",
+      "options": [
+        "Because all Intune devices have different OS builds",
+        "Because the execution account and environment can differ",
+        "Because PowerShell cannot read paths"
+      ],
+      "answer": 1,
+      "explanation": "Execution context matters."
+    },
+    {
+      "prompt": "What is the strongest conclusion from Test-Path returning True?",
+      "options": [
+        "The app is fully installed and healthy",
+        "The folder or item exists at that path",
+        "The last installation returned 0"
+      ],
+      "answer": 1,
+      "explanation": "A path check is limited evidence; use appropriate detection criteria."
+    }
+  ]
+}

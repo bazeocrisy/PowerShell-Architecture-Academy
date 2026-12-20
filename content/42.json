@@ -1,0 +1,339 @@
+{
+  "number": 42,
+  "title": "Platform PowerShell scripts",
+  "summary": "Understand execution identity, host architecture and one-time script behavior.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Run PowerShell scripts on Windows devices",
+      "url": "https://learn.microsoft.com/en-us/intune/device-management/tools/run-powershell-scripts-windows",
+      "note": "Execution identity, architecture, retry and ordering."
+    },
+    {
+      "title": "Understand the Intune management extension",
+      "url": "https://learn.microsoft.com/en-us/intune/intune-service/apps/intune-management-extension",
+      "note": "Agent prerequisites, service, check-ins, logs."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Execution identity and context",
+      "goal": "Explain why a successful interactive run can fail when deployed.",
+      "teaching": [
+        {
+          "heading": "Who is executing?",
+          "paragraphs": [
+            "A platform script is a PowerShell policy that the Intune agent runs on targeted Windows devices. You can configure execution using the signed-in user’s credentials or choose system context. SYSTEM typically has extensive local permissions but is a different security principal from the employee. It has its own registry hive under HKCU and its own profile paths. It cannot assume the user’s mapped drives, authentication or desktop session.",
+            "For machine-level inventory, choose system context when appropriate; for a per-user preference, choose user context. Do not assume that assigning to a user makes the local execution context user automatically: the setting controls this. Interactive admin tests can mask permission failures; repeat testing under the intended principal."
+          ]
+        },
+        {
+          "heading": "Record runtime context",
+          "paragraphs": [
+            "[Security.Principal.WindowsIdentity]::GetCurrent().Name gets the executing account. $env:USERPROFILE describes that process’s environment, not necessarily the person sitting at the keyboard. PowerShell process architecture and script host are separate settings; record these along with the identity when investigating unexpected registry paths. The same WindowsIdentity object exposes IsSystem, a Boolean property that indicates whether the executing identity is SYSTEM."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Context comparison",
+        "items": [
+          {
+            "label": "User identity",
+            "detail": "User HKCU and profile"
+          },
+          {
+            "label": "LocalSystem",
+            "detail": "System account HKCU and profile"
+          },
+          {
+            "label": "Assignment",
+            "detail": "Determines targeting"
+          },
+          {
+            "label": "Run setting",
+            "detail": "Determines security context"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "A synthetic agent script runs as LocalSystem.",
+        "steps": [
+          {
+            "command": "[Security.Principal.WindowsIdentity]::GetCurrent().Name",
+            "output": "NT AUTHORITY\\SYSTEM",
+            "instruction": "Read the executing Windows identity.",
+            "explanation": "This is the local system account."
+          },
+          {
+            "command": "$env:USERPROFILE",
+            "output": "C:\\Windows\\system32\\config\\systemprofile",
+            "instruction": "Inspect the process profile.",
+            "explanation": "This value is not the interactive user’s profile."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether the current identity is SYSTEM.",
+          "command": "[Security.Principal.WindowsIdentity]::GetCurrent().IsSystem",
+          "output": "True",
+          "hint": "Use the same GetCurrent method, then the IsSystem property.",
+          "explanation": "The Boolean verifies the identity is LocalSystem."
+        },
+        "realPractice": "In an ordinary personal PowerShell prompt, run the same read-only queries. Compare with the fixture; do not elevate or impersonate SYSTEM just to reproduce it."
+      },
+      "questions": [
+        {
+          "prompt": "What controls the script identity?",
+          "options": [
+            "The configured user/system execution setting",
+            "Its filename",
+            "The app icon"
+          ],
+          "answer": 0,
+          "explanation": "Assignment determines scope; execution setting determines the identity."
+        },
+        {
+          "prompt": "Does SYSTEM HKCU automatically reference the signed-in employee?",
+          "options": [
+            "Only with -Force",
+            "Yes",
+            "No"
+          ],
+          "answer": 2,
+          "explanation": "HKCU is resolved for the executing principal."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Host, signature and script design",
+      "goal": "Select the appropriate architecture and avoid fragile dependencies.",
+      "teaching": [
+        {
+          "heading": "32-bit versus 64-bit host",
+          "paragraphs": [
+            "On a 64-bit Windows client, a script can be configured to run in the 32-bit or 64-bit PowerShell host. A typical 32-bit process accesses a different default registry view and redirected system directories. Use [Environment]::Is64BitOperatingSystem and Is64BitProcess to distinguish the OS from the host. Choosing the correct host often removes needless path workarounds.",
+            "Signature enforcement is a policy decision: when enabled, scripts must meet trust and signing requirements. Never disable endpoint controls to make a test pass. Use UTF-8 as appropriate, check file encoding, avoid profile-dependent commands, and use absolute paths or $PSScriptRoot for resources. Platform scripts should be designed to run on their own; an associated installer dependency is better packaged into the Win32 workflow."
+          ]
+        },
+        {
+          "heading": "Durability",
+          "paragraphs": [
+            "A script should return a meaningful exit code after completing its intended action. Write concise diagnostics to controlled logs, but avoid sensitive information. A script that waits for a GUI prompt may hang when executed without an interactive desktop."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Host choices",
+        "items": [
+          {
+            "label": "OS x64",
+            "detail": "Supports a native 64-bit host"
+          },
+          {
+            "label": "Host x86",
+            "detail": "May redirect paths and registry"
+          },
+          {
+            "label": "Host x64",
+            "detail": "Uses native default view"
+          },
+          {
+            "label": "Signature",
+            "detail": "Enforce trust instead of bypass"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "A simulated script sees the wrong registry view.",
+        "steps": [
+          {
+            "command": "[Environment]::Is64BitOperatingSystem",
+            "output": "True",
+            "instruction": "Check if Windows is 64-bit.",
+            "explanation": "This does not identify the current host."
+          },
+          {
+            "command": "[Environment]::Is64BitProcess",
+            "output": "False",
+            "instruction": "Check the host bitness.",
+            "explanation": "The script is in a 32-bit process on a 64-bit operating system."
+          }
+        ],
+        "challenge": {
+          "prompt": "Build a diagnostic with both architecture values.",
+          "command": "[pscustomobject]@{OS64=[Environment]::Is64BitOperatingSystem; Process64=[Environment]::Is64BitProcess}",
+          "output": "OS64 Process64\n---- ---------\nTrue False",
+          "hint": "Use a hashtable to construct a custom object.",
+          "explanation": "Recording both observations makes a registry view mismatch visible."
+        },
+        "realPractice": "Use the read-only checks in your personal Windows PowerShell environment. If both are True, compare the meaning with the synthetic x86-host case."
+      },
+      "questions": [
+        {
+          "prompt": "The OS is 64-bit but Is64BitProcess is False. What does that mean?",
+          "options": [
+            "The branch is ARM-only",
+            "Windows is broken",
+            "The current process is 32-bit"
+          ],
+          "answer": 2,
+          "explanation": "Host architecture can differ from operating system architecture."
+        },
+        {
+          "prompt": "What should you do if signature policy rejects a script?",
+          "options": [
+            "Ignore errors",
+            "Disable security controls",
+            "Check trust and signing"
+          ],
+          "answer": 2,
+          "explanation": "Respect approved signing and trust policies."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Retry and dependency behavior",
+      "goal": "Select platform scripts, apps or Remediations by intended lifecycle.",
+      "teaching": [
+        {
+          "heading": "Platform script lifecycle",
+          "paragraphs": [
+            "Microsoft describes a platform script as an action which normally does not rerun after completion unless the policy or script changes; failures cause up to three retries in subsequent IME check-ins. Device-assigned scripts have additional behavior for new users signing in. Scripts have a 30-minute timeout. They are not general recurring automation jobs, nor are they reliable prerequisite gates for a separate application.",
+            "Although the extension begins script processing before Win32 app processing during startup, the two workflows are not guaranteed to finish in that order. Other triggers can launch app work independently. Package a true prerequisite with the application or configure a supported app dependency instead. For recurrent drift detection, Remediations are designed to assess and fix targeted conditions on a schedule."
+          ]
+        },
+        {
+          "heading": "Record completion explicitly",
+          "paragraphs": [
+            "An example script can create a lab marker only if missing, then return success. The marker is not trustworthy evidence of a real app unless its creation is tied to actual installation and validates the installed state. For platform scripts, design repeated execution to be safe even if your expectation is run-once."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Choose a workload",
+        "items": [
+          {
+            "label": "Platform script",
+            "detail": "One-time action with retries on failure"
+          },
+          {
+            "label": "Win32 app",
+            "detail": "Application lifecycle and detection"
+          },
+          {
+            "label": "Remediation",
+            "detail": "Recurring issue evaluation and repair"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Synthetic status lines record a failure and subsequent retry.",
+        "steps": [
+          {
+            "command": "$runs = 'Check-in 1: exit 1','Check-in 2: exit 0','Later check-in: no rerun'",
+            "output": "(no output)",
+            "instruction": "Create a sample run record.",
+            "explanation": "This is a simulated timeline for a single script policy."
+          },
+          {
+            "command": "$runs | Select-String 'exit 0'",
+            "output": "Check-in 2: exit 0",
+            "instruction": "Find the successful retry.",
+            "explanation": "The action succeeded on the second check-in."
+          }
+        ],
+        "challenge": {
+          "prompt": "Find the line that shows no further run.",
+          "command": "$runs | Select-String 'no rerun'",
+          "output": "Later check-in: no rerun",
+          "hint": "Filter the sample array.",
+          "explanation": "Platform script completion is not a recurrent schedule."
+        },
+        "realPractice": "On a personal VM, practice an idempotent script that writes to a unique lab directory under TEMP. Run it twice manually and ensure both invocations are safe."
+      },
+      "questions": [
+        {
+          "prompt": "What should you choose for recurring drift checks?",
+          "options": [
+            "An unrelated MSI",
+            "Remediation",
+            "Platform script only"
+          ],
+          "answer": 1,
+          "explanation": "Remediations are intended for issue detection and correction."
+        },
+        {
+          "prompt": "Can a platform script’s startup ordering guarantee a separate app waits?",
+          "options": [
+            "Yes",
+            "No",
+            "Only on x64"
+          ],
+          "answer": 1,
+          "explanation": "Startup ordering does not guarantee script completion before app processing."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A device-assigned script reads HKCU. The policy is configured to use SYSTEM credentials. Which user's hive does HKCU represent?",
+      "options": [
+        "The executing SYSTEM identity's",
+        "The currently visible desktop user's",
+        "Always the assigned employee's"
+      ],
+      "answer": 0,
+      "explanation": "The execution setting controls context; assignment alone does not select HKCU."
+    },
+    {
+      "prompt": "The same x64 machine returns Is64BitOperatingSystem True and Is64BitProcess False. What should you change if the script expects native registry evidence?",
+      "options": [
+        "Choose the appropriate 64-bit script host or explicit view, after validation",
+        "Add -ErrorAction SilentlyContinue and assume the key exists",
+        "Choose a new device scope but keep the host"
+      ],
+      "answer": 0,
+      "explanation": "OS and process architecture differ; the host influences default registry access."
+    },
+    {
+      "prompt": "A platform script fails on the first attempt. What retry behavior is documented for normal IME processing?",
+      "options": [
+        "Repeat at every check-in indefinitely",
+        "Retry three subsequent check-ins",
+        "No retry; only a new assignment can execute"
+      ],
+      "answer": 1,
+      "explanation": "The Microsoft Learn platform script lifecycle describes three further retries on consecutive check-ins."
+    },
+    {
+      "prompt": "A platform script blocks indefinitely waiting for a GUI dialog. What timeout should the engineer account for?",
+      "options": [
+        "The Group Policy processing interval",
+        "Win32 app's configured 60-minute default",
+        "The platform script 30-minute timeout"
+      ],
+      "answer": 2,
+      "explanation": "An Intune platform script has a 30-minute execution limit. Noninteractive scripts should not wait for dialogs."
+    },
+    {
+      "prompt": "A Win32 app depends on a configuration script completing before it installs. What's a reliable design?",
+      "options": [
+        "Include the prerequisite in the deployment, or a supported dependency",
+        "Run the prerequisite in the read-only detection script",
+        "Assign the platform script first and assume startup ordering completes it"
+      ],
+      "answer": 0,
+      "explanation": "Documented startup processing order does not guarantee completion; use explicit ordering."
+    }
+  ]
+}

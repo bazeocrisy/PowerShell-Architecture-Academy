@@ -1,0 +1,355 @@
+{
+  "number": 24,
+  "title": "MSI ProductCode, UpgradeCode and PackageCode",
+  "summary": "Separate identity of installed products, related release families and physical packages.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Product codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/product-codes",
+      "note": "Product identity"
+    },
+    {
+      "title": "UpgradeCode property",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/upgradecode",
+      "note": "Related products"
+    },
+    {
+      "title": "Package codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/package-codes",
+      "note": "Identity of the .msi itself"
+    },
+    {
+      "title": "Uninstall registry properties",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/uninstall-registry-key",
+      "note": "Registration entries for MSI apps"
+    },
+    {
+      "title": "Windows Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/command-line-options",
+      "note": "MSI install, uninstall and verbose log arguments"
+    }
+  ],
+  "sections": [
+    {
+      "title": "ProductCode is installed product identity",
+      "goal": "Read a product GUID and avoid inferring it from file names.",
+      "teaching": [
+        {
+          "heading": "What the identifier means",
+          "paragraphs": [
+            "Windows Installer uses a GUID called ProductCode to identify an installed product. Architecture variants require different product codes and a major upgrade generally uses a new product code. Minor updates can retain it, so ProductCode alone does not always prove the exact version. ProductCode is frequently the key name in the product's MSI uninstall registration."
+          ]
+        },
+        {
+          "heading": "Evidence sources",
+          "paragraphs": [
+            "Read the actual MSI metadata with suitable tooling, trusted vendor documentation, or inspect a correctly installed test instance. Avoid copying GUIDs from unrelated devices or scripts just because display names resemble one another. GUID braces are part of the common identifier representation. Every GUID in these exercises is fictional."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "ProductCode is installed product identity — mental model",
+        "items": [
+          {
+            "label": "Viewer x64",
+            "detail": "ProductCode A"
+          },
+          {
+            "label": "Viewer x86",
+            "detail": "ProductCode B"
+          },
+          {
+            "label": "New major release",
+            "detail": "ProductCode C"
+          },
+          {
+            "label": "Version evidence",
+            "detail": "Still needed for some updates"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read a synthetic MSI registration.",
+        "steps": [
+          {
+            "command": "Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{11111111-2222-4333-8444-555555555555}' | Select-Object DisplayName,DisplayVersion",
+            "output": "DisplayName    DisplayVersion\n-----------    --------------\nContoso Viewer 2.4.0",
+            "instruction": "Read named product registration.",
+            "explanation": "The key corresponds to the fixture product code."
+          },
+          {
+            "command": "$id = '{11111111-2222-4333-8444-555555555555}'; $id",
+            "output": "{11111111-2222-4333-8444-555555555555}",
+            "instruction": "Store the exact code.",
+            "explanation": "The variable holds a string."
+          }
+        ],
+        "challenge": {
+          "prompt": "Convert the product code string to a GUID using [guid] and display it.",
+          "command": "[guid]$id",
+          "output": "Guid\n----\n11111111-2222-4333-8444-555555555555",
+          "hint": "Cast the existing variable.",
+          "explanation": "This validates the GUID shape, not that it belongs to the application."
+        },
+        "realPractice": "Inspect MSI registration of a known test app, compare product code with the expected package metadata, and do not uninstall."
+      },
+      "questions": [
+        {
+          "prompt": "Does a matching ProductCode always prove exact installed version?",
+          "options": [
+            "Yes",
+            "No",
+            "Only for x64"
+          ],
+          "answer": 1,
+          "explanation": "Minor revisions may keep ProductCode."
+        },
+        {
+          "prompt": "Do x86 and x64 package variants use the same ProductCode?",
+          "options": [
+            "No",
+            "Yes",
+            "Only if filenames match"
+          ],
+          "answer": 0,
+          "explanation": "They require distinct product identities."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3
+      ]
+    },
+    {
+      "title": "Three GUIDs, three jobs",
+      "goal": "Compare ProductCode, UpgradeCode and PackageCode.",
+      "teaching": [
+        {
+          "heading": "UpgradeCode links related products",
+          "paragraphs": [
+            "UpgradeCode lets MSI authors find a related product family across releases when the upgrade table and associated criteria match. It is not the GUID to pass to msiexec /x as though it identifies a single installed product. Migration from one product to another depends on the vendor-authored installation rules, not just the family having a common UpgradeCode."
+          ]
+        },
+        {
+          "heading": "PackageCode identifies a particular MSI file",
+          "paragraphs": [
+            "PackageCode ties the installation database to a unique package. Nonidentical MSI files should not reuse the same PackageCode. A vendor may create new media while retaining ProductCode in a minor update. Do not substitute PackageCode for ProductCode when detecting or uninstalling an installed app."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Three GUIDs, three jobs — mental model",
+        "items": [
+          {
+            "label": "ProductCode",
+            "detail": "Installed product"
+          },
+          {
+            "label": "UpgradeCode",
+            "detail": "Related family"
+          },
+          {
+            "label": "PackageCode",
+            "detail": "Specific installer media"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare fictional symbolic labels for distinct GUID relationships. These labels are not valid GUID syntax; real MSI metadata supplies GUIDs.",
+        "steps": [
+          {
+            "command": "'Product-2.4' -eq 'Product-3.0'",
+            "output": "False",
+            "instruction": "Compare symbolic product identities.",
+            "explanation": "Major versions in this fixture differ."
+          },
+          {
+            "command": "'Family-Viewer' -eq 'Family-Viewer'",
+            "output": "True",
+            "instruction": "Compare upgrade families.",
+            "explanation": "The two simulated releases are related."
+          }
+        ],
+        "challenge": {
+          "prompt": "Compare distinct package labels Package-A and Package-B with -ne.",
+          "command": "'Package-A' -ne 'Package-B'",
+          "output": "True",
+          "hint": "Use -ne for not equal.",
+          "explanation": "The physical packages have different identity."
+        },
+        "realPractice": "Make a three-column table of the identifiers for one approved test MSI using the vendor's metadata; never assume they match."
+      },
+      "questions": [
+        {
+          "prompt": "Which GUID identifies the related family?",
+          "options": [
+            "PackageCode",
+            "UpgradeCode",
+            "ProductCode"
+          ],
+          "answer": 1,
+          "explanation": "UpgradeCode identifies related products."
+        },
+        {
+          "prompt": "Which changes for nonidentical MSI media?",
+          "options": [
+            "PackageCode",
+            "All three must always change",
+            "None"
+          ],
+          "answer": 0,
+          "explanation": "PackageCode uniquely identifies a particular package."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Use ProductCode correctly",
+      "goal": "Construct a precise MSI uninstall and detection plan.",
+      "teaching": [
+        {
+          "heading": "Use the right identifier",
+          "paragraphs": [
+            "msiexec /x accepts an installed ProductCode or package path under supported conditions. An uninstall command can target the wrong product if supplied with the wrong GUID, so validate publisher, architecture, display version and code in a test system. Never mass-uninstall from a wildcard display name."
+          ]
+        },
+        {
+          "heading": "Detection logic",
+          "paragraphs": [
+            "Choose an MSI product code rule when the desired product identity is known. Add version checks when required and supported by the detection design. In Intune, every configured manual detection rule must be satisfied; multiple rules are not automatically alternatives. Keep upgrades in mind: old code disappearing and new code appearing after a major upgrade is expected."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Use ProductCode correctly — mental model",
+        "items": [
+          {
+            "label": "Lookup",
+            "detail": "ProductCode"
+          },
+          {
+            "label": "Preview",
+            "detail": "Uninstall command"
+          },
+          {
+            "label": "Validate",
+            "detail": "Exact identity + scope"
+          },
+          {
+            "label": "Verify",
+            "detail": "Desired state after removal"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Build but do not run a fictional uninstall command.",
+        "steps": [
+          {
+            "command": "Write-Output 'msiexec.exe /x {11111111-2222-4333-8444-555555555555} /qn /norestart'",
+            "output": "msiexec.exe /x {11111111-2222-4333-8444-555555555555} /qn /norestart",
+            "instruction": "Preview removal of exact MSI product.",
+            "explanation": "This is a string, not execution."
+          },
+          {
+            "command": "Test-Path 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{11111111-2222-4333-8444-555555555555}'",
+            "output": "True",
+            "instruction": "Check pre-removal registration.",
+            "explanation": "Verify target before executing in a VM."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read DisplayVersion via Get-ItemProperty and the exact GUID key.",
+          "command": "(Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{11111111-2222-4333-8444-555555555555}').DisplayVersion",
+          "output": "2.4.0",
+          "hint": "Wrap Get-ItemProperty in parentheses.",
+          "explanation": "Compare actual version against the target plan."
+        },
+        "realPractice": "On a disposable VM, identify the uninstall code for a trusted app. Record the command as text only."
+      },
+      "questions": [
+        {
+          "prompt": "Which code is used by msiexec /x to target a registered product?",
+          "options": [
+            "UpgradeCode",
+            "PackageCode",
+            "ProductCode"
+          ],
+          "answer": 2,
+          "explanation": "ProductCode identifies the installed product."
+        },
+        {
+          "prompt": "A product identity rule is insufficient if a minor update retains the code. Add what?",
+          "options": [
+            "File download size",
+            "A version check",
+            "A random GUID"
+          ],
+          "answer": 1,
+          "explanation": "Version differentiates installations sharing identity."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which identifies a family?",
+      "options": [
+        "UpgradeCode",
+        "ProductCode",
+        "PackageCode"
+      ],
+      "answer": 0,
+      "explanation": "Family identity helps authored upgrades."
+    },
+    {
+      "prompt": "Can different versions sometimes share ProductCode?",
+      "options": [
+        "Yes",
+        "No",
+        "Only if unsigned"
+      ],
+      "answer": 0,
+      "explanation": "Minor changes may retain product identity."
+    },
+    {
+      "prompt": "Which is not a valid reason to reuse PackageCode?",
+      "options": [
+        "Identical MSI bytes",
+        "A changed package for same app",
+        "Consulting vendor records"
+      ],
+      "answer": 1,
+      "explanation": "Different media should have distinct package codes."
+    },
+    {
+      "prompt": "For uninstall, validate which combination?",
+      "options": [
+        "Only display name",
+        "Publisher, architecture, ProductCode and version",
+        "File icon"
+      ],
+      "answer": 1,
+      "explanation": "Target a known precise product."
+    },
+    {
+      "prompt": "Can an upgrade family GUID be passed directly as an installed product code?",
+      "options": [
+        "Yes",
+        "No",
+        "Only on Windows 11"
+      ],
+      "answer": 1,
+      "explanation": "It is not a single product identity."
+    }
+  ]
+}

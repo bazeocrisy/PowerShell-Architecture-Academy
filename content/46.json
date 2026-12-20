@@ -1,0 +1,366 @@
+{
+  "number": 46,
+  "title": "Install and uninstall troubleshooting",
+  "summary": "Diagnose failures using error codes, timestamps and independent validation.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Troubleshoot Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/troubleshoot-win32",
+      "note": "Client and service evidence; log purposes."
+    },
+    {
+      "title": "Add, assign and monitor Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Requirements, detection, command lines, intent and return codes."
+    },
+    {
+      "title": "Understand the Intune management extension",
+      "url": "https://learn.microsoft.com/en-us/intune/intune-service/apps/intune-management-extension",
+      "note": "Agent prerequisites, service, check-ins, logs."
+    },
+    {
+      "title": "Windows Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/desktop/msi/standard-installer-command-line-options",
+      "note": "Silent MSI and reboot switches."
+    },
+    {
+      "title": "Windows Installer error codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/error-codes",
+      "note": "Verify 0, 1603, 1618, 1641 and 3010 meanings."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Find the earliest failed stage",
+      "goal": "Classify applicability, acquisition, installer and detection failures.",
+      "teaching": [
+        {
+          "heading": "A diagnostic model",
+          "paragraphs": [
+            "Start by identifying the app, device, assignment intent, timestamp and scope. Obtain local logs and service-side status where authorized. Requirement mismatch is not an installation crash. Content download failure means no install process may have started. Installer failure is evidence of a process return code; detection failure means the desired state was not recognized. These are distinct causes that can display confusingly similar portal statuses.",
+            "Trace the app ID and chronological events in AppWorkload.log and AppActionProcessor.log. Preserve vendor install logs separately from extension evidence. If a script wrapper invokes an MSI installer, pass a supported quiet switch, ensure the log folder exists and return the actual child process exit code. Distinguish installer-generated evidence from your own wrapper logs."
+          ]
+        },
+        {
+          "heading": "Avoid premature actions",
+          "paragraphs": [
+            "Do not rerun immediately without checking whether a prior process is still active, whether a reboot is pending or whether detection is wrong. Avoid deleting IME caches or registry keys as a blanket fix; such actions can destroy evidence and cause new problems. The earliest confirmed failure determines which component you investigate."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Failure classes",
+        "items": [
+          {
+            "label": "Requirement",
+            "detail": "Device ineligible"
+          },
+          {
+            "label": "Download",
+            "detail": "Content not available locally"
+          },
+          {
+            "label": "Installer",
+            "detail": "Child process failure"
+          },
+          {
+            "label": "Detection",
+            "detail": "Desired state unrecognized"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Synthetic log sequence shows the installer reached execution.",
+        "steps": [
+          {
+            "command": "$lines = '09:00 Applicable','09:01 Download complete','09:02 MSI returned 1603','09:03 Install failed'",
+            "output": "(no output)",
+            "instruction": "Load the training log.",
+            "explanation": "The simulated result traces the stages."
+          },
+          {
+            "command": "$lines | Select-String '1603'",
+            "output": "09:02 MSI returned 1603",
+            "instruction": "Find the installer exit code.",
+            "explanation": "1603 is a fatal MSI installation failure; look at verbose MSI logging for the underlying cause."
+          }
+        ],
+        "challenge": {
+          "prompt": "Identify the line proving content was acquired.",
+          "command": "$lines | Select-String 'Download complete'",
+          "output": "09:01 Download complete",
+          "hint": "Search the exact phrase.",
+          "explanation": "The download stage completed, so investigation can focus later."
+        },
+        "realPractice": "Write a small text fixture with these events and practice Select-String. Do not deliberately break a managed app."
+      },
+      "questions": [
+        {
+          "prompt": "What does requirement failure mean?",
+          "options": [
+            "Installer necessarily crashed",
+            "The device was found ineligible",
+            "App downloaded"
+          ],
+          "answer": 1,
+          "explanation": "Requirement precedes installation."
+        },
+        {
+          "prompt": "When MSI returns 1603, what is the next useful source?",
+          "options": [
+            "A registry deletion script",
+            "Verbose MSI log",
+            "Only the wallpaper"
+          ],
+          "answer": 1,
+          "explanation": "1603 is generic; detailed logging may reveal root cause."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "title": "Return codes and process behavior",
+      "goal": "Differentiate success, reboot, retry and errors in app return-code settings.",
+      "teaching": [
+        {
+          "heading": "Codes are contracts",
+          "paragraphs": [
+            "The child process exit code must be interpreted using vendor documentation and Intune’s configured return-code mapping. MSI 0 is success; 3010 is success with a reboot required; 1641 indicates that Windows Installer initiated a restart; 1618 indicates another installation is already running; 1603 is a fatal installation error. Intune can classify codes into success, retry, soft reboot, hard reboot or failed. Review the configured mapping rather than hard-coding guesses.",
+            "A wrapper that simply returns 0 after a failed child process misreports the result. Use Start-Process -Wait -PassThru and capture .ExitCode. PowerShell exceptions are distinct from external process exit codes; examine both. Capture and log the real code, classify it appropriately and ensure that reboot behavior follows the app configuration and approved maintenance plan."
+          ]
+        },
+        {
+          "heading": "Evidence before remediation",
+          "paragraphs": [
+            "A 3010 result indicates completion with a pending reboot according to MSI, not automatically that all product files are currently usable. Confirm detection before and after restart, when authorized. A 1618 result may justify retry rather than killing another installer. A 1603 failure needs underlying details."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Example MSI mappings",
+        "items": [
+          {
+            "label": "0",
+            "detail": "Success"
+          },
+          {
+            "label": "3010",
+            "detail": "Soft reboot"
+          },
+          {
+            "label": "1641",
+            "detail": "Restart initiated"
+          },
+          {
+            "label": "1618",
+            "detail": "Another install in progress"
+          },
+          {
+            "label": "1603",
+            "detail": "Fatal error"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Classify a captured result from a fictional wrapper.",
+        "steps": [
+          {
+            "command": "$code = 3010",
+            "output": "(no output)",
+            "instruction": "Store the child process exit code.",
+            "explanation": "This fixture is a successful MSI requiring a reboot."
+          },
+          {
+            "command": "$code -in 0,3010",
+            "output": "True",
+            "instruction": "Check success or success-with-reboot.",
+            "explanation": "The wrapper can accept both but preserve the original exit code for Intune."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether this code specifically indicates reboot required.",
+          "command": "$code -eq 3010",
+          "output": "True",
+          "hint": "Compare with 3010.",
+          "explanation": "A reboot classification is separate from plain success."
+        },
+        "realPractice": "Use mock numeric codes in a personal script; verify classification without rebooting or invoking any installer."
+      },
+      "questions": [
+        {
+          "prompt": "What does MSI 3010 indicate?",
+          "options": [
+            "Success with reboot required",
+            "No app needed",
+            "Fatal failure"
+          ],
+          "answer": 0,
+          "explanation": "Preserve its meaning for the configured Intune reboot behavior."
+        },
+        {
+          "prompt": "Why should a wrapper return the child process exit code?",
+          "options": [
+            "So Intune can classify the actual result",
+            "To force every app to install",
+            "To hide failure"
+          ],
+          "answer": 0,
+          "explanation": "A fabricated zero masks errors."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Uninstall evidence and detection reconciliation",
+      "goal": "Plan a removal and prove absence without deleting unrelated state.",
+      "teaching": [
+        {
+          "heading": "Uninstall contract",
+          "paragraphs": [
+            "A supported uninstall command should come from the vendor or validated MSI product code. The correct context and architecture matter: uninstalling a user-scoped app from SYSTEM may fail to reach the desired user state. MSI uninstall can report success even if custom usage data remains; verify what the uninstall promise covers. Never substitute recursive deletion of Program Files or an uninstall registry key for a supported uninstall action.",
+            "Intune uninstall intent still uses detection logic to establish app presence/absence. A successful removal program with stale evidence can remain detected. Conversely, deleting a marker may make the agent report absence while the application remains installed. Use the same application-specific evidence established during install, and distinguish a retained user profile from an installed binary."
+          ]
+        },
+        {
+          "heading": "Build an evidence set",
+          "paragraphs": [
+            "Create a repeatable record: before state, uninstall command and context, process return code, log location, after state, reboot status and unresolved issues. Consider upgrade interactions and dependencies. If an app is required by another assignment, coordinate intent rather than endlessly uninstalling and reinstalling."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Evidence chain",
+        "items": [
+          {
+            "label": "Before",
+            "detail": "App detected"
+          },
+          {
+            "label": "Uninstall",
+            "detail": "Supported command executes"
+          },
+          {
+            "label": "Exit",
+            "detail": "Record real result"
+          },
+          {
+            "label": "After",
+            "detail": "Detection no longer positive"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect a synthetic uninstall result with a stale registry marker.",
+        "steps": [
+          {
+            "command": "Test-Path 'C:\\Program Files\\LabVendor\\LabApp.exe'",
+            "output": "False",
+            "instruction": "Check binary evidence after removal.",
+            "explanation": "The fictional executable is now absent."
+          },
+          {
+            "command": "Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\LabApp'",
+            "output": "True",
+            "instruction": "Check the registry marker after removal.",
+            "explanation": "The fixture shows stale uninstall metadata remaining."
+          }
+        ],
+        "challenge": {
+          "prompt": "Compare synthetic before and after binary presence with -ne.",
+          "command": "$true -ne $false",
+          "output": "True",
+          "hint": "Compare the two Boolean states.",
+          "explanation": "Presence changed; stale registry metadata still needs investigation."
+        },
+        "realPractice": "Use a personal disposable VM with authorized lab software. Record before and after file/registry evidence; use only vendor-supported uninstall steps and keep records local."
+      },
+      "questions": [
+        {
+          "prompt": "An uninstall returns 0 but detection remains positive. What next?",
+          "options": [
+            "Inspect stale evidence and actual product state",
+            "Force-delete the uninstall key",
+            "Declare failure without evidence"
+          ],
+          "answer": 0,
+          "explanation": "The detection contract and actual state may differ."
+        },
+        {
+          "prompt": "What if uninstall data remains but app binaries are absent?",
+          "options": [
+            "Assume every file must vanish",
+            "Always delete the whole profile",
+            "Check the vendor’s removal contract"
+          ],
+          "answer": 2,
+          "explanation": "User data retention may be intentional."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A pilot log shows applicability met, download completed and MSI returned 1603. Which source best investigates the immediate failing stage?",
+      "options": [
+        "The enrollment log only",
+        "The MSI verbose log around the fatal event, with the wrapper context",
+        "A successful post-install detector from another machine"
+      ],
+      "answer": 1,
+      "explanation": "The installer ran and failed; examine its detailed evidence rather than unrelated earlier stages."
+    },
+    {
+      "prompt": "A different pilot returns MSI 1618. How should an engineer approach it?",
+      "options": [
+        "Convert it to exit 0",
+        "Delete all Windows Installer registration",
+        "Check for another active installer; preserve code and consider documented retry mapping"
+      ],
+      "answer": 2,
+      "explanation": "1618 means another installation is in progress, not proof of success or generic corruption."
+    },
+    {
+      "prompt": "A package returns MSI 3010. What evidence is still needed?",
+      "options": [
+        "Only a successful portal assignment",
+        "Evidence that /norestart suppresses every reboot need",
+        "Correct reboot classification and validated actual detection before/after authorized restart"
+      ],
+      "answer": 2,
+      "explanation": "3010 means reboot required after a successful install; readiness still needs validation."
+    },
+    {
+      "prompt": "A valid uninstall command returns 0, but Intune still reports the product present. What should be checked?",
+      "options": [
+        "Only the icon from Start menu",
+        "Use direct deletion of the uninstall record as a substitute for uninstall",
+        "Configured detection, actual files/registry, context, and vendor uninstall semantics"
+      ],
+      "answer": 2,
+      "explanation": "The uninstaller's result and the detection state are distinct."
+    },
+    {
+      "prompt": "Which record provides credible uninstall evidence?",
+      "options": [
+        "An MSI exit 0 alone",
+        "Supported command, context, exact return code, log, validated product absence and reboot state",
+        "Only a missing executable icon"
+      ],
+      "answer": 1,
+      "explanation": "A complete evidence trail supports actual removal under the documented contract."
+    }
+  ]
+}

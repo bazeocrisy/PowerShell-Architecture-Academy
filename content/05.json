@@ -1,0 +1,348 @@
+{
+  "number": 5,
+  "title": "Variables, types and collections",
+  "summary": "Store observations instead of hardcoding everything; reason about strings, numbers, Booleans, arrays and keyed records.",
+  "minutes": 50,
+  "sources": [
+    {
+      "title": "Variables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_variables",
+      "note": "Assignments and type constraints."
+    },
+    {
+      "title": "Arrays",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_arrays",
+      "note": "Indexed collections."
+    },
+    {
+      "title": "Hash tables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_hash_tables",
+      "note": "Key-value records."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Variables store values and observations",
+      "goal": "Assign, read and update values.",
+      "teaching": [
+        {
+          "heading": "Variable assignment",
+          "paragraphs": [
+            "A variable is a named reference to a value within a scope. PowerShell uses a dollar sign before the name. $appName = 'Contoso Agent' assigns a string; entering $appName retrieves it. The equal sign assigns; the equality comparison is -eq. The variable can hold an object, a scalar value or a collection. When you assign command output, PowerShell captures values on the success output stream.",
+            "Variables make deployment scripts configurable. Instead of repeating an executable path several times, set it once and use the variable where needed. This reduces inconsistent paths and copy-and-paste mistakes. A value assigned in a script is not automatically written to the registry or persisted across sessions."
+          ]
+        },
+        {
+          "heading": "Automatic versus user variables",
+          "paragraphs": [
+            "PowerShell supplies automatic variables such as $true, $false and $null. Avoid assigning to reserved automatic names. $null represents absence of a value and is distinct from an empty string, numeric zero or false. Validate required values before relying on them. An empty detection result often needs an explicit decision rather than accidental implicit conversion."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Assignment",
+        "items": [
+          {
+            "label": "$appName",
+            "detail": "Variable reference"
+          },
+          {
+            "label": "=",
+            "detail": "Assign"
+          },
+          {
+            "label": "'Contoso Agent'",
+            "detail": "String value"
+          },
+          {
+            "label": "$appName",
+            "detail": "Read value"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Store configuration without touching the disk.",
+        "steps": [
+          {
+            "command": "$appName = 'Contoso Agent'; $appName",
+            "output": "Contoso Agent",
+            "instruction": "Assign and display the application name.",
+            "explanation": "The value is held in memory."
+          },
+          {
+            "command": "$exists = Test-Path -LiteralPath 'C:\\Windows'; $exists",
+            "output": "True",
+            "instruction": "Store a Boolean from a read-only query.",
+            "explanation": "The variable holds a Boolean, not the text True."
+          }
+        ],
+        "challenge": {
+          "prompt": "Assign the string Contoso Agent to $product and display it.",
+          "command": "$product = 'Contoso Agent'; $product",
+          "output": "Contoso Agent",
+          "hint": "Use = then output the variable.",
+          "explanation": "Assignment stores the value for later use."
+        },
+        "realPractice": "In your personal PowerShell session, create a name and a path variable and pass the latter to Test-Path."
+      },
+      "questions": [
+        {
+          "prompt": "What does = do in $appName = 'Example'?",
+          "options": [
+            "Deletes a variable",
+            "Assigns a value",
+            "Tests equality"
+          ],
+          "answer": 1,
+          "explanation": "= assignment differs from -eq comparison."
+        },
+        {
+          "prompt": "What does $null mean?",
+          "options": [
+            "Always the number zero",
+            "The string 'False'",
+            "Absence of a value"
+          ],
+          "answer": 2,
+          "explanation": "Null is distinct from Boolean false or zero."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Data types: the same characters may mean different things",
+      "goal": "Inspect values and choose appropriate conversion.",
+      "teaching": [
+        {
+          "heading": "Strings, numbers and Booleans",
+          "paragraphs": [
+            "PowerShell values have .NET types. '10' is a string; 10 is typically Int32. $true is Boolean. A variable's type normally follows the value assigned, unless constrained with a type declaration. Use .GetType().Name for a non-null value, or Get-Member for an object's type and members. Set [int]$count = 10 when a count must be integer; invalid input may produce a conversion error.",
+            "Conversions can change behavior. Adding strings joins text, whereas adding integers calculates a sum. A nonempty string 'False' may be truthy in a Boolean context; prefer actual $false. Comparing software versions as strings may be lexically wrong, for instance '1.10' may sort before '1.2'. [version]'1.10' uses structured numeric components for standard numeric versions."
+          ]
+        },
+        {
+          "heading": "Deployment reasoning",
+          "paragraphs": [
+            "An installer exit code should normally be numeric; path and product names are strings; a presence test produces a Boolean. A vendor version with extra labels may not be convertible to System.Version and needs vendor-aware parsing. Do not cast unverified values and silently ignore failures."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Type map",
+        "items": [
+          {
+            "label": "'10'",
+            "detail": "System.String"
+          },
+          {
+            "label": "10",
+            "detail": "System.Int32"
+          },
+          {
+            "label": "$false",
+            "detail": "System.Boolean"
+          },
+          {
+            "label": "[version]'1.10'",
+            "detail": "System.Version"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect types and compare arithmetic.",
+        "steps": [
+          {
+            "command": "('10').GetType().Name",
+            "output": "String",
+            "instruction": "Check the type of a quoted numeral.",
+            "explanation": "Quotation makes it text."
+          },
+          {
+            "command": "([int]'10' + 2)",
+            "output": "12",
+            "instruction": "Convert the text to an integer before adding.",
+            "explanation": "The [int] cast performs numeric conversion."
+          }
+        ],
+        "challenge": {
+          "prompt": "Inspect the type name of the Boolean value $false.",
+          "command": "($false).GetType().Name",
+          "output": "Boolean",
+          "hint": "Use GetType().Name on the non-null value.",
+          "explanation": "It is an actual Boolean, not text."
+        },
+        "realPractice": "On a personal Windows PowerShell session compare '10' + 2 and ([int]'10' + 2), and explain why the results differ."
+      },
+      "questions": [
+        {
+          "prompt": "What is the type of '10'?",
+          "options": [
+            "Int32",
+            "Boolean",
+            "String"
+          ],
+          "answer": 2,
+          "explanation": "Single quotes create a string."
+        },
+        {
+          "prompt": "Why prefer a [version] cast for validated numeric versions?",
+          "options": [
+            "It compares version components rather than text order",
+            "It installs a new version",
+            "It converts vendor suffixes universally"
+          ],
+          "answer": 0,
+          "explanation": "System.Version is suitable for supported numeric version forms."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Arrays and hash tables",
+      "goal": "Collect multiple values and named configuration fields.",
+      "teaching": [
+        {
+          "heading": "Collections and indexing",
+          "paragraphs": [
+            "An array is a sequence of values. $apps = @('Alpha','Beta') makes a collection; $apps[0] reads its first item. Indexing starts at zero. $apps.Count gives the number of entries. The @() array subexpression can collect command output into an array even when there are zero or one results. This helps standardize cardinality in scripts.",
+            "A hash table stores key-value pairs. $settings = @{ Name='Contoso'; Version='2.0' } creates a named configuration mapping. Read $settings['Version'] to retrieve the value associated with that key. Regular hash tables do not guarantee presentation order. They are useful for settings and will support parameter splatting in later modules."
+          ]
+        },
+        {
+          "heading": "Think in collections when detecting software",
+          "paragraphs": [
+            "An application can have multiple uninstall entries, multiple versions or multiple architecture-specific installations. A collection makes the possibilities explicit. Do not just grab the first match without deciding what it means. Hash tables are appropriate for settings; lists of application records can use arrays of structured objects."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Collection forms",
+        "items": [
+          {
+            "label": "Array item 0",
+            "detail": "Alpha"
+          },
+          {
+            "label": "Array item 1",
+            "detail": "Beta"
+          },
+          {
+            "label": "Hash key Name",
+            "detail": "Contoso"
+          },
+          {
+            "label": "Hash key Version",
+            "detail": "2.0"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Store sample software configuration.",
+        "steps": [
+          {
+            "command": "$apps = @('Alpha','Beta'); $apps[1]",
+            "output": "Beta",
+            "instruction": "Read the second array item.",
+            "explanation": "The second position has index 1."
+          },
+          {
+            "command": "$settings = @{Name='Contoso'; Version='2.0'}; $settings['Version']",
+            "output": "2.0",
+            "instruction": "Read a named hash-table value.",
+            "explanation": "The key Version maps to a string."
+          }
+        ],
+        "challenge": {
+          "prompt": "Create an array containing 'Alpha', 'Beta', and 'Gamma' and display its Count.",
+          "command": "$apps = @('Alpha','Beta','Gamma'); $apps.Count",
+          "output": "3",
+          "hint": "Use @() and the Count property.",
+          "explanation": "A collection count is numeric evidence."
+        },
+        "realPractice": "Create a hash table of fictional package name and desired version. Read a key and create an array of two candidate names. No registry changes."
+      },
+      "questions": [
+        {
+          "prompt": "Which index addresses the first item in an array?",
+          "options": [
+            "0",
+            "1",
+            "-2"
+          ],
+          "answer": 0,
+          "explanation": "PowerShell array indexes are zero-based."
+        },
+        {
+          "prompt": "Which structure maps Version to a value?",
+          "options": [
+            "Single Boolean",
+            "A command alias",
+            "Hash table"
+          ],
+          "answer": 2,
+          "explanation": "Key-value storage suits named settings."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which operator assigns a value to a variable?",
+      "options": [
+        "-and",
+        "=",
+        "-eq"
+      ],
+      "answer": 1,
+      "explanation": "Assignment is =."
+    },
+    {
+      "prompt": "What value does $null represent?",
+      "options": [
+        "The empty folder",
+        "Always false",
+        "No value"
+      ],
+      "answer": 2,
+      "explanation": "Null is absence."
+    },
+    {
+      "prompt": "Which value is an actual Boolean?",
+      "options": [
+        "0 (always Boolean)",
+        "$false",
+        "'False'"
+      ],
+      "answer": 1,
+      "explanation": "$false is a Boolean constant."
+    },
+    {
+      "prompt": "What does @('A','B')[0] yield?",
+      "options": [
+        "2",
+        "A",
+        "B"
+      ],
+      "answer": 1,
+      "explanation": "Indexes begin at zero."
+    },
+    {
+      "prompt": "Which expression reads Version from $settings?",
+      "options": [
+        "$settings -Version",
+        "Version($settings)",
+        "$settings['Version']"
+      ],
+      "answer": 2,
+      "explanation": "Use keyed lookup in a hash table."
+    }
+  ]
+}

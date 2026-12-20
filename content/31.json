@@ -1,0 +1,348 @@
+{
+  "number": 31,
+  "title": "Errors, Try / Catch / Finally",
+  "summary": "Distinguish PowerShell errors from installer failure, catch meaningful exceptions and preserve the failure contract.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Try, Catch, Finally",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_try_catch_finally",
+      "note": "Terminating errors and cleanup blocks."
+    },
+    {
+      "title": "Common parameters",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_commonparameters",
+      "note": "ErrorAction and ErrorVariable."
+    },
+    {
+      "title": "Win32 app deployment",
+      "url": "https://learn.microsoft.com/intune/app-management/deployment/add-win32",
+      "note": "Intune interprets process return codes."
+    }
+  ],
+  "sections": [
+    {
+      "title": "What actually failed?",
+      "goal": "Recognize terminating and non-terminating errors.",
+      "teaching": [
+        {
+          "heading": "Error is not simply red text",
+          "paragraphs": [
+            "PowerShell constructs an ErrorRecord containing an exception, command context and identifying information. A non-terminating error usually reports a problem and allows the next item or statement to run. A statement-terminating error stops the affected statement, whereas a script-terminating error halts further script execution unless handled. An invalid command or a failed operation may therefore produce different control flow. Inside try, a terminating failure transfers control to a matching catch block."
+          ]
+        },
+        {
+          "heading": "Control an operation deliberately",
+          "paragraphs": [
+            "-ErrorAction Stop is a common parameter on many cmdlets. It promotes a non-terminating error from that command into a terminating error so a catch block can intercept it. Attach it to the operation whose failure matters; do not indiscriminately suppress errors with SilentlyContinue. $Error is a collection of recent records, not a trustworthy single overall script result. A native installer’s exit code must be checked separately."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Decision chain",
+        "items": [
+          {
+            "label": "Cmdlet",
+            "detail": "Attempts operation"
+          },
+          {
+            "label": "Non-terminating",
+            "detail": "Reports and continues by default"
+          },
+          {
+            "label": "-ErrorAction Stop",
+            "detail": "Enables catch for this operation"
+          },
+          {
+            "label": "Catch",
+            "detail": "Handle or propagate the failure"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The fixture has no C:\\Lab\\missing.txt file.",
+        "steps": [
+          {
+            "command": "Get-Content C:\\Lab\\missing.txt -ErrorAction SilentlyContinue; \"continued\"",
+            "output": "continued",
+            "instruction": "Suppress the missing-file report and display the following marker.",
+            "explanation": "The marker proves execution continued; suppression is not success."
+          },
+          {
+            "command": "try { Get-Content C:\\Lab\\missing.txt -ErrorAction Stop; \"continued\" } catch { \"caught\" }",
+            "output": "caught",
+            "instruction": "Promote the error and handle it.",
+            "explanation": "Catch runs; the statement following the failing operation inside try is skipped."
+          }
+        ],
+        "challenge": {
+          "prompt": "Catch a missing folder from Get-Item and emit FAILED.",
+          "command": "try { Get-Item C:\\Lab\\missing -ErrorAction Stop } catch { \"FAILED\" }",
+          "output": "FAILED",
+          "hint": "Use -ErrorAction Stop on Get-Item and a catch block.",
+          "explanation": "An explicit failure branch is more reliable than checking whether red text appeared."
+        },
+        "realPractice": "In a disposable VM, choose a non-existent path beneath $env:TEMP and perform the two reads; compare continuation. No file is modified."
+      },
+      "questions": [
+        {
+          "prompt": "Which change lets catch intercept a typical non-terminating cmdlet error?",
+          "options": [
+            "-Verbose",
+            "-ErrorAction Stop",
+            "-WhatIf"
+          ],
+          "answer": 1,
+          "explanation": "Stop changes the failure into a terminating error."
+        },
+        {
+          "prompt": "Why is SilentlyContinue unsuitable as proof of success?",
+          "options": [
+            "It repairs missing files.",
+            "It forces a success exit code.",
+            "It suppresses reporting, not the underlying failure."
+          ],
+          "answer": 2,
+          "explanation": "Error visibility and operation outcome are distinct."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Read the exception and preserve evidence",
+      "goal": "Capture useful diagnostic details without masking failure.",
+      "teaching": [
+        {
+          "heading": "Catch has context",
+          "paragraphs": [
+            "Inside catch, $_ represents the triggering error record. Access $_.Exception.Message for a concise diagnostic and $_.FullyQualifiedErrorId to distinguish error categories. $_.ScriptStackTrace can help trace a called function. Write contextual information such as the intended operation, path, and timestamp. Do not record passwords, credentials or sensitive arguments."
+          ]
+        },
+        {
+          "heading": "Decide whether recovery is valid",
+          "paragraphs": [
+            "If a required install prerequisite is unavailable, it is usually safer to stop than proceed with a partial operation. A bare throw inside catch rethrows the original failure. Throwing a new message outside catch creates a new terminating error. At the wrapper boundary choose and return a documented failure code; a catch that merely prints a friendly message can conceal failure from downstream automation."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Evidence from catch",
+        "items": [
+          {
+            "label": "Error record",
+            "detail": "$_"
+          },
+          {
+            "label": "Human-readable detail",
+            "detail": "$_.Exception.Message"
+          },
+          {
+            "label": "Origin",
+            "detail": "$_.ScriptStackTrace"
+          },
+          {
+            "label": "Boundary",
+            "detail": "Fail, recover, or rethrow"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The synthetic operation rejects an unsupported package.",
+        "steps": [
+          {
+            "command": "try { throw \"Unsupported package\" } catch { $_.Exception.Message }",
+            "output": "Unsupported package",
+            "instruction": "Inspect the message property.",
+            "explanation": "You extracted the reason without losing the error type as an object."
+          },
+          {
+            "command": "try { throw \"Unsupported package\" } catch { $_.Exception.GetType().Name }",
+            "output": "RuntimeException",
+            "instruction": "Inspect the exception type.",
+            "explanation": "The record contains more than display text."
+          }
+        ],
+        "challenge": {
+          "prompt": "Catch a deliberately thrown message and prefix it with ERROR: using string interpolation.",
+          "command": "try { throw \"Missing package\" } catch { \"ERROR: $($_.Exception.Message)\" }",
+          "output": "ERROR: Missing package",
+          "hint": "Wrap the property expression in $().",
+          "explanation": "Subexpression expansion inserts the actual exception message."
+        },
+        "realPractice": "Practice throw and catch at your local interactive prompt with invented text. Never dump an entire production exception into a broadly accessible log."
+      },
+      "questions": [
+        {
+          "prompt": "Where is the active error record available in catch?",
+          "options": [
+            "$_",
+            "$env:Path",
+            "$LASTEXITCODE"
+          ],
+          "answer": 0,
+          "explanation": "Catch supplies the current error record as $_."
+        },
+        {
+          "prompt": "A package is missing, and recovery is impossible. What should the wrapper do?",
+          "options": [
+            "Print Success and continue.",
+            "Ignore it if the script launches.",
+            "Record context and propagate a documented failure."
+          ],
+          "answer": 2,
+          "explanation": "The orchestrator needs an honest result."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Finally and the wrapper boundary",
+      "goal": "Perform cleanup regardless of the handled outcome and return a consistent result.",
+      "teaching": [
+        {
+          "heading": "Finally is a cleanup location",
+          "paragraphs": [
+            "A finally block runs when execution leaves try and catch under normal PowerShell control flow, whether the operation succeeds or throws. Close a log, release a resource or stop a started transcript here. It does not promise execution after the host is forcibly killed, the machine crashes or power disappears; cleanup must therefore tolerate interruption."
+          ]
+        },
+        {
+          "heading": "PowerShell vs a native process",
+          "paragraphs": [
+            "A native executable returning nonzero is not generally equivalent to a terminating PowerShell exception, particularly in Windows PowerShell 5.1. Capture its return code immediately and compare against the documented acceptable codes; decide whether to throw or return that exact code. Keep cleanup from overwriting the original result. A real Intune wrapper should use a tested mapping rather than assume anything nonzero is identical."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Wrapper lifecycle",
+        "items": [
+          {
+            "label": "Try",
+            "detail": "Validate and attempt"
+          },
+          {
+            "label": "Catch",
+            "detail": "Log actual exception"
+          },
+          {
+            "label": "Finally",
+            "detail": "Close resources"
+          },
+          {
+            "label": "Exit",
+            "detail": "Report agreed status"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The exercise uses a variable instead of exiting the interactive session.",
+        "steps": [
+          {
+            "command": "try { \"work\"; throw \"failed\" } catch { \"handled\" } finally { \"cleanup\" }",
+            "output": "work\nhandled\ncleanup",
+            "instruction": "Observe the order on failure.",
+            "explanation": "Cleanup occurs after the handling block."
+          },
+          {
+            "command": "try { \"work\" } finally { \"cleanup\" }",
+            "output": "work\ncleanup",
+            "instruction": "Observe the success path.",
+            "explanation": "Finally executes without catch, too."
+          }
+        ],
+        "challenge": {
+          "prompt": "Initialize $result to zero; throw, set result to 1 in catch, and display result after finally prints cleanup.",
+          "command": "$result = 0; try { throw \"failed\" } catch { $result = 1 } finally { \"cleanup\" }; $result",
+          "output": "cleanup\n1",
+          "hint": "Use $result = 1 in catch; print $result after the braces.",
+          "explanation": "The recorded result survives cleanup."
+        },
+        "realPractice": "In a standalone test script, use an exit at its outer boundary only. In interactive testing use a result variable so you do not close the shell."
+      },
+      "questions": [
+        {
+          "prompt": "When is finally useful?",
+          "options": [
+            "To guarantee execution during power loss.",
+            "To close resources after success or handled error.",
+            "To make failures successful."
+          ],
+          "answer": 1,
+          "explanation": "Finally handles normal language-level control flow, not forced termination."
+        },
+        {
+          "prompt": "How should a native nonzero result be handled in Windows PowerShell 5.1?",
+          "options": [
+            "Inspect the native exit code and map it explicitly.",
+            "Assume catch always runs.",
+            "Never capture it."
+          ],
+          "answer": 0,
+          "explanation": "Native result codes and terminating errors are distinct."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A missing file read reports an error and runs the next statement. What is likely?",
+      "options": [
+        "A successful read.",
+        "A reboot request.",
+        "A non-terminating error."
+      ],
+      "answer": 2,
+      "explanation": "Continuation is characteristic of non-terminating errors."
+    },
+    {
+      "prompt": "Which property provides a human-readable exception message?",
+      "options": [
+        "$_.Length",
+        "$_.Exception.Message",
+        "$env:Username"
+      ],
+      "answer": 1,
+      "explanation": "The exception Message is a diagnostic field."
+    },
+    {
+      "prompt": "What does a bare throw inside catch accomplish?",
+      "options": [
+        "Rethrows the current error.",
+        "Clears $Error.",
+        "Returns a successful result."
+      ],
+      "answer": 0,
+      "explanation": "Rethrow preserves the failed outcome."
+    },
+    {
+      "prompt": "What belongs in finally?",
+      "options": [
+        "An unconditional success result.",
+        "Mandatory install approval.",
+        "Resource cleanup."
+      ],
+      "answer": 2,
+      "explanation": "Cleanup should be independent of success."
+    },
+    {
+      "prompt": "A setup program returns 3010, but catch did not execute. What next?",
+      "options": [
+        "Ignore 3010 because catch did not execute.",
+        "Consult the installer return-code contract and preserve reboot semantics.",
+        "Always convert it to -1."
+      ],
+      "answer": 1,
+      "explanation": "Native process exit codes must be interpreted explicitly."
+    }
+  ]
+}

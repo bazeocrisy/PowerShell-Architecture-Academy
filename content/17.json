@@ -1,0 +1,356 @@
+{
+  "number": 17,
+  "title": "Windows registry architecture",
+  "summary": "Understand roots, keys, named values, registry data types and safe registry inspection.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "PowerShell Registry provider",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_registry_provider",
+      "note": "Keys, entries and values."
+    },
+    {
+      "title": "Predefined registry keys",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/sysinfo/predefined-keys",
+      "note": "Machine, user and other logical roots."
+    },
+    {
+      "title": "Get-ItemProperty",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-itemproperty?view=powershell-5.1",
+      "note": "Read properties of registry keys."
+    },
+    {
+      "title": "Working with registry entries",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/samples/working-with-registry-entries?view=powershell-7.1",
+      "note": "Inspect values and provider metadata."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Registry roots and hierarchy",
+      "goal": "Navigate the registry model without treating it like actual disk folders.",
+      "teaching": [
+        {
+          "heading": "A hierarchical configuration database",
+          "paragraphs": [
+            "The Windows registry stores system and application configuration in a hierarchical structure. A hive is a logical group backed by supporting storage. Predefined roots such as HKEY_LOCAL_MACHINE and HKEY_CURRENT_USER provide entry points into the registry namespace. Keys can have subkeys and named values; values store typed data. A key resembles a folder conceptually but is not an ordinary folder on the filesystem.",
+            "HKEY_LOCAL_MACHINE (HKLM) is the common root for machine-wide configuration. HKEY_CURRENT_USER (HKCU) maps to the configuration associated with the caller’s current user context. HKEY_USERS contains loaded user hive roots, and HKEY_CLASSES_ROOT provides a merged classes view. These roots have different purposes; substituting one for another can yield the wrong evidence."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "PowerShell exposes an HKLM: and HKCU: drive through its registry provider. Get-ChildItem shows child keys and Get-ItemProperty reads stored values. This makes registry inspection familiar to anyone who knows filesystem navigation, but the underlying object types differ. Use read-only queries initially. Never delete broad registry branches to undo an application install."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Registry roots and hierarchy",
+        "items": [
+          {
+            "label": "Root",
+            "detail": "HKLM: or HKCU:"
+          },
+          {
+            "label": "Key",
+            "detail": "SOFTWARE"
+          },
+          {
+            "label": "Subkey",
+            "detail": "Vendor\\Product"
+          },
+          {
+            "label": "Named value",
+            "detail": "Version with typed data"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Observe the machine and user registry providers.",
+        "steps": [
+          {
+            "command": "Get-PSDrive HKLM, HKCU | Select-Object Name, Root",
+            "output": "Name Root\n---- ----\nHKLM HKEY_LOCAL_MACHINE\nHKCU HKEY_CURRENT_USER",
+            "instruction": "List the PowerShell drives representing roots.",
+            "explanation": "The drive names are provider entry points."
+          },
+          {
+            "command": "Test-Path \"HKLM:\\SOFTWARE\"",
+            "output": "True",
+            "instruction": "Check whether a machine key exists.",
+            "explanation": "The test reads key existence rather than its stored values."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check for the current-user SOFTWARE key.",
+          "command": "Test-Path \"HKCU:\\Software\"",
+          "output": "True",
+          "hint": "Use HKCU: as the root.",
+          "explanation": "The key belongs to the caller’s user configuration."
+        },
+        "realPractice": "Open Registry Editor in a personal VM for observation only; compare HKLM and HKCU labels to PowerShell drives."
+      },
+      "questions": [
+        {
+          "prompt": "Which registry root represents machine-wide configuration?",
+          "options": [
+            "TEMP",
+            "HKLM",
+            "HKCU"
+          ],
+          "answer": 1,
+          "explanation": "HKLM commonly stores machine-wide data."
+        },
+        {
+          "prompt": "What does a key contain?",
+          "options": [
+            "Subkeys and named values",
+            "Only executable files",
+            "Only text logs"
+          ],
+          "answer": 0,
+          "explanation": "Keys are hierarchical containers with typed values."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Values and data types",
+      "goal": "Read named values, distinguish keys from properties, and interpret types.",
+      "teaching": [
+        {
+          "heading": "A value is not a child key",
+          "paragraphs": [
+            "Registry values are named data entries attached to a key. Common data kinds include REG_SZ for strings, REG_DWORD for 32-bit integer data, REG_QWORD for 64-bit integer data, REG_MULTI_SZ for multiple strings and REG_EXPAND_SZ for strings that can contain expandable environment references. A product version stored as REG_SZ is not necessarily safe to compare lexicographically; parse version data into an appropriate type where possible.",
+            "Get-ItemProperty can return a registry key’s attached named values as PowerShell object properties alongside metadata such as PSPath, PSParentPath and PSDrive. Selecting relevant properties makes the output easy to read. Test-Path confirms a key path exists, but treating a value name as an appended path is usually not a reliable way to inspect that value because values are not subkeys."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "A detection rule should record the exact key and named value, the expected data type and value, and how absence is handled. A key existing while a required version value is missing may indicate a partial installation or stale state. A simple key-existence condition can be adequate only if that key truly establishes the documented state."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Values and data types",
+        "items": [
+          {
+            "label": "Key",
+            "detail": "HKLM:\\...\\Acme"
+          },
+          {
+            "label": "Value name",
+            "detail": "Version"
+          },
+          {
+            "label": "Value kind",
+            "detail": "REG_SZ"
+          },
+          {
+            "label": "Value data",
+            "detail": "2.5.0"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect the fictional Acme product registry key.",
+        "steps": [
+          {
+            "command": "Get-ItemProperty -Path \"HKLM:\\SOFTWARE\\Acme\" | Select-Object Version, Installed",
+            "output": "Version Installed\n------- ---------\n2.5.0   1",
+            "instruction": "Read two named values.",
+            "explanation": "The selected properties contain the version string and installation flag."
+          },
+          {
+            "command": "(Get-ItemProperty -Path \"HKLM:\\SOFTWARE\\Acme\").Version",
+            "output": "2.5.0",
+            "instruction": "Read the version property alone.",
+            "explanation": "Dot notation extracts the property instead of interpreting the value as a subkey."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the Installed named value alone.",
+          "command": "(Get-ItemProperty -Path \"HKLM:\\SOFTWARE\\Acme\").Installed",
+          "output": "1",
+          "hint": "Replace .Version with .Installed.",
+          "explanation": "This fixture stores the flag as numeric data."
+        },
+        "realPractice": "Use a documented existing Windows registry key in a personal VM for read-only inspection. The Acme key is fictional and need not exist."
+      },
+      "questions": [
+        {
+          "prompt": "Which stores a string such as 2.5.0?",
+          "options": [
+            "REG_SZ",
+            "REG_DWORD necessarily",
+            "A key path itself"
+          ],
+          "answer": 0,
+          "explanation": "REG_SZ is a string value type."
+        },
+        {
+          "prompt": "Why is key existence insufficient for version detection?",
+          "options": [
+            "The value could be missing or stale",
+            "Test-Path always changes data",
+            "All versions are the same"
+          ],
+          "answer": 0,
+          "explanation": "Check evidence that matches the product state."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Read before acting",
+      "goal": "Use documented locations and separate absence from errors.",
+      "teaching": [
+        {
+          "heading": "Build a reliable evidence check",
+          "paragraphs": [
+            "The existence of one registry entry does not automatically establish operational health. Installers may leave metadata after failure or removal. Use the vendor-supported detection evidence, potentially combining a registry version with a file installed by the product. Document registry view and execution identity when interpreting results; those topics follow in later sections.",
+            "When querying registry data, handle a missing key differently from a permission problem. An error can mean a path is absent, an identity cannot read it, or a provider could not complete the request. A silent catch-all that always reports not installed hides issues and may trigger repeated installs. The lesson uses a readable fictional key and a known absent key so you can observe the distinction."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "For incident investigation, capture the exact queried path, whether it was accessible, the named value, value data, process bitness and identity. These facts help explain why a detection rule works manually but fails while managed. Changes should use the supported installer or a separately reviewed remediation, not manual deletion of uncertain registry data."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Read before acting",
+        "items": [
+          {
+            "label": "Locate",
+            "detail": "Document exact key"
+          },
+          {
+            "label": "Read",
+            "detail": "Retrieve named value"
+          },
+          {
+            "label": "Interpret",
+            "detail": "Compare and validate"
+          },
+          {
+            "label": "Record",
+            "detail": "Include scope, view and errors"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare fictional present and absent key paths.",
+        "steps": [
+          {
+            "command": "Test-Path \"HKLM:\\SOFTWARE\\Acme\"",
+            "output": "True",
+            "instruction": "Confirm the known existing key.",
+            "explanation": "Key existence is initial evidence only."
+          },
+          {
+            "command": "Test-Path \"HKLM:\\SOFTWARE\\ContosoMissing\"",
+            "output": "False",
+            "instruction": "Check a known absent fictional key.",
+            "explanation": "In this fixture the key does not exist; real errors require investigation."
+          }
+        ],
+        "challenge": {
+          "prompt": "Select only the Version property of the Acme key using Get-ItemProperty and Select-Object.",
+          "command": "Get-ItemProperty -Path \"HKLM:\\SOFTWARE\\Acme\" | Select-Object Version",
+          "output": "Version\n-------\n2.5.0",
+          "hint": "Pipe the retrieved item properties into Select-Object Version.",
+          "explanation": "The selected value can be compared against the target version in a later script."
+        },
+        "realPractice": "Review the read-only path and named value of a documented application on a personal test VM. Do not alter the registry."
+      },
+      "questions": [
+        {
+          "prompt": "An access error occurs reading a key. What should you do?",
+          "options": [
+            "Assume uninstalled with certainty",
+            "Investigate access and record the error",
+            "Delete HKLM SOFTWARE"
+          ],
+          "answer": 1,
+          "explanation": "An error is not reliable absence evidence."
+        },
+        {
+          "prompt": "What is the best first registry action during troubleshooting?",
+          "options": [
+            "Delete broad keys",
+            "Change all permissions",
+            "Read exact documented evidence"
+          ],
+          "answer": 2,
+          "explanation": "Reading helps establish state without damage."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "What does HKCU refer to?",
+      "options": [
+        "Current user configuration",
+        "All users’ combined data",
+        "Kernel drivers only"
+      ],
+      "answer": 0,
+      "explanation": "The current security context determines the user root."
+    },
+    {
+      "prompt": "Which reads the values attached to a key?",
+      "options": [
+        "Get-Process",
+        "Get-ItemProperty",
+        "Stop-Service"
+      ],
+      "answer": 1,
+      "explanation": "The registry provider exposes values as properties."
+    },
+    {
+      "prompt": "What are PSPath and PSDrive in property output?",
+      "options": [
+        "MSI exit codes",
+        "PowerShell provider metadata",
+        "Always product version values"
+      ],
+      "answer": 1,
+      "explanation": "They describe provider location."
+    },
+    {
+      "prompt": "A value called Version contains 2.5.0. What is Version?",
+      "options": [
+        "A registry root",
+        "A named value / property",
+        "A process ID"
+      ],
+      "answer": 1,
+      "explanation": "The value attaches typed data to the key."
+    },
+    {
+      "prompt": "A registry key remains after uninstall. Does it prove the product works?",
+      "options": [
+        "Only when using HKLM",
+        "Yes",
+        "No"
+      ],
+      "answer": 2,
+      "explanation": "Stale metadata is possible; choose authoritative evidence."
+    }
+  ]
+}

@@ -1,0 +1,369 @@
+{
+  "number": 19,
+  "title": "Services and scheduled tasks",
+  "summary": "Differentiate continuously running service workloads from triggered tasks; gather execution evidence.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Get-Service",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-service?view=powershell-5.1",
+      "note": "Read service states."
+    },
+    {
+      "title": "About Services",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/services/about-services",
+      "note": "Service Control Manager and service workloads."
+    },
+    {
+      "title": "Get-ScheduledTask",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/get-scheduledtask",
+      "note": "Inspect task definitions."
+    },
+    {
+      "title": "Get-ScheduledTaskInfo",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/get-scheduledtaskinfo",
+      "note": "Inspect last run time and result."
+    },
+    {
+      "title": "LocalSystem account",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/services/localsystem-account",
+      "note": "Local service identity and HKCU context."
+    },
+    {
+      "title": "Win32_Service class",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-service",
+      "note": "WMI/CIM service configuration and account properties."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Services",
+      "goal": "Understand service identity, startup configuration and current status.",
+      "teaching": [
+        {
+          "heading": "A managed background workload",
+          "paragraphs": [
+            "A Windows service is a workload registered with the Service Control Manager (SCM). Services can operate without a user signing in, depending on their configuration. A service has an internal name used for programmatic access and often a display name intended for people. A service may have a service account, a startup configuration, dependencies and a current running or stopped state.",
+            "Startup configuration and current status are separate facts. A manual service can be running after a trigger or administrator action, while an automatic service may be stopped because of a fault or an intentional stop. A service may also run inside a shared host process rather than its own uniquely named executable. Get-Service returns service objects, whereas Get-Process returns process objects."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "For app packaging, registration of a service can be an important installation artifact, but requiring it to be running may be incorrect if the vendor supports an on-demand service. Check the supported target state rather than insisting all services run continuously. Never start or stop an unfamiliar Windows service to make detection return a desired value."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Services",
+        "items": [
+          {
+            "label": "SCM",
+            "detail": "Controls registered services"
+          },
+          {
+            "label": "Service name",
+            "detail": "Stable programmatic identifier"
+          },
+          {
+            "label": "Configuration",
+            "detail": "Startup and identity"
+          },
+          {
+            "label": "Status",
+            "detail": "Current running/stopped state"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read the fictional Windows Update service state (not change it).",
+        "steps": [
+          {
+            "command": "Get-Service -Name wuauserv | Select-Object Name, DisplayName, Status",
+            "output": "Name     DisplayName    Status\n----     -----------    ------\nwuauserv Windows Update Stopped",
+            "instruction": "Observe service name, human-readable label and current state.",
+            "explanation": "The stopped status is a fixture, not proof of a problem."
+          },
+          {
+            "command": "(Get-Service -Name wuauserv).Status",
+            "output": "Stopped",
+            "instruction": "Read the current state alone.",
+            "explanation": "This property represents observed runtime state."
+          }
+        ],
+        "challenge": {
+          "prompt": "Retrieve the service name property alone.",
+          "command": "(Get-Service -Name wuauserv).Name",
+          "output": "wuauserv",
+          "hint": "Replace .Status with .Name.",
+          "explanation": "This internal name can be used to query the specific service."
+        },
+        "realPractice": "Use Get-Service on your personal VM and compare to Services UI without altering any service configuration."
+      },
+      "questions": [
+        {
+          "prompt": "A manual-start service can be running. Is that contradictory?",
+          "options": [
+            "Only on Windows Server",
+            "Yes",
+            "No"
+          ],
+          "answer": 2,
+          "explanation": "Current state is distinct from startup configuration."
+        },
+        {
+          "prompt": "What distinguishes a service name from display name?",
+          "options": [
+            "They are always identical",
+            "Internal identifier versus human-readable label",
+            "Display name is a PID"
+          ],
+          "answer": 1,
+          "explanation": "Use the stable service name for programmatic queries."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Scheduled tasks",
+      "goal": "Distinguish task definitions, triggers, actions and last run results.",
+      "teaching": [
+        {
+          "heading": "Work triggered by timing or events",
+          "paragraphs": [
+            "Task Scheduler supports workloads that execute on a configured schedule or event. A task definition may include actions (what to execute), triggers (when), settings (conditions and behavior), and a principal (the identity and logon context). A scheduled task need not run continuously; it can be ready for a trigger, running at the moment or disabled.",
+            "Get-ScheduledTask retrieves a registered task definition. Get-ScheduledTaskInfo retrieves last-run and next-run information. A Ready task is generally waiting, not necessarily broken. LastTaskResult is historical evidence that must be interpreted in the context of the action or scheduler status; even a zero result does not prove that the application achieved its intended business outcome."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "For Win32 packaging, a vendor-created task may indicate registration during installation, but the task alone may be stale. Check the expected task path/name and relevant action, verify the installed binary if needed and inspect logs to troubleshoot unexpected results. Never trigger a real task merely to make your detection rule pass."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Scheduled tasks",
+        "items": [
+          {
+            "label": "Definition",
+            "detail": "Task name/path"
+          },
+          {
+            "label": "Trigger",
+            "detail": "When to start"
+          },
+          {
+            "label": "Action",
+            "detail": "What to run"
+          },
+          {
+            "label": "Principal and result",
+            "detail": "Who runs it; previous result"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect a hypothetical Acme maintenance task.",
+        "steps": [
+          {
+            "command": "Get-ScheduledTask -TaskPath \"\\Acme\\\" -TaskName \"Maintenance\" | Select-Object TaskName, State",
+            "output": "TaskName    State\n--------    -----\nMaintenance Ready",
+            "instruction": "Read the task definition and current state.",
+            "explanation": "Ready is a waiting state for this fixture."
+          },
+          {
+            "command": "Get-ScheduledTaskInfo -TaskPath \"\\Acme\\\" -TaskName \"Maintenance\" | Select-Object LastTaskResult",
+            "output": "LastTaskResult\n--------------\n0",
+            "instruction": "Read last reported task result.",
+            "explanation": "Zero is the fictional previous result, not a live execution."
+          }
+        ],
+        "challenge": {
+          "prompt": "Inspect the principal UserId for this task.",
+          "command": "(Get-ScheduledTask -TaskPath \"\\Acme\\\" -TaskName \"Maintenance\").Principal.UserId",
+          "output": "SYSTEM",
+          "hint": "Retrieve the task definition and use .Principal.UserId.",
+          "explanation": "The configured principal is SYSTEM in the example."
+        },
+        "realPractice": "In a personal VM inspect a known built-in scheduled task using Task Scheduler or Get-ScheduledTask without launching it. Acme Maintenance is fictional."
+      },
+      "questions": [
+        {
+          "prompt": "Which command retrieves a task definition?",
+          "options": [
+            "Get-Service",
+            "Get-Process",
+            "Get-ScheduledTask"
+          ],
+          "answer": 2,
+          "explanation": "The ScheduledTasks module provides task metadata."
+        },
+        {
+          "prompt": "Which fact describes when a task should run?",
+          "options": [
+            "Service display name",
+            "Trigger",
+            "Executable file version"
+          ],
+          "answer": 1,
+          "explanation": "Triggers activate tasks on configured conditions."
+        }
+      ],
+      "sourceIndexes": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Correlate service and task evidence",
+      "goal": "Choose the correct diagnostic interface for a background workload.",
+      "teaching": [
+        {
+          "heading": "State and outcome are not identical",
+          "paragraphs": [
+            "An application can register a service for ongoing work and a scheduled task for maintenance. One may be healthy while the other fails. A task registered with an action pointing to a missing binary is not a functional task, while an application service that is stopped may simply be awaiting a legitimate trigger. Interpret each artifact according to vendor-supported expectations.",
+            "Get-Service provides runtime status. The Win32_Service management class can expose properties such as StartMode, StartName and PathName for service configuration. Task Scheduler exposes definition and runtime information separately. These are management interfaces: query the specific name rather than indiscriminately dumping all software and identity details into a log."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "For an enterprise troubleshooting record, describe the expected service/task, observed status, identity, timestamp, and matching application logs. If the state is unexpected, establish whether the product installer actually created the intended registration, whether a dependency is missing and whether the service/task can run in its configured context. Read before attempting a supported repair."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Correlate service and task evidence",
+        "items": [
+          {
+            "label": "Service",
+            "detail": "Check state and service configuration"
+          },
+          {
+            "label": "Task",
+            "detail": "Check definition and last result"
+          },
+          {
+            "label": "Application logs",
+            "detail": "What happened in the workload"
+          },
+          {
+            "label": "Conclusion",
+            "detail": "Correlated evidence"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read fictional Acme service and task evidence.",
+        "steps": [
+          {
+            "command": "Get-Service -Name AcmeAgent | Select-Object Name, Status",
+            "output": "Name      Status\n----      ------\nAcmeAgent Running",
+            "instruction": "Read service state.",
+            "explanation": "The agent is running in this synthetic snapshot."
+          },
+          {
+            "command": "Get-CimInstance -ClassName Win32_Service -Filter \"Name='AcmeAgent'\" | Select-Object StartMode, StartName",
+            "output": "StartMode StartName\n--------- ---------\nAuto      LocalSystem",
+            "instruction": "Inspect startup and service account.",
+            "explanation": "CIM exposes the configured startup mode and identity."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the executable action path from the Acme Maintenance task definition.",
+          "command": "(Get-ScheduledTask -TaskPath \"\\Acme\\\" -TaskName \"Maintenance\").Actions.Execute",
+          "output": "C:\\Program Files\\Acme\\Maintenance.exe",
+          "hint": "Use .Actions.Execute on the task definition.",
+          "explanation": "The configured action should be validated against actual product files where appropriate."
+        },
+        "realPractice": "Pick a documented service on a personal VM and read state plus configuration. Do not change service or task settings."
+      },
+      "questions": [
+        {
+          "prompt": "A task definition exists but its action file is missing. Is existence proof of health?",
+          "options": [
+            "No",
+            "Yes",
+            "Only for SYSTEM"
+          ],
+          "answer": 0,
+          "explanation": "A registered task may be stale or misconfigured."
+        },
+        {
+          "prompt": "What supports an assessment of an unexpected service state?",
+          "options": [
+            "Configuration plus app logs and vendor expectations",
+            "Stop every service",
+            "Task name alone"
+          ],
+          "answer": 0,
+          "explanation": "Correlating evidence avoids wrong intervention."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2,
+        3,
+        5
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Who manages Windows service registration?",
+      "options": [
+        "Task Manager only",
+        "Registry Editor alone",
+        "Service Control Manager"
+      ],
+      "answer": 2,
+      "explanation": "SCM manages registered service workloads."
+    },
+    {
+      "prompt": "Which identifier should be used for stable Get-Service lookup?",
+      "options": [
+        "Service name",
+        "OS build",
+        "User profile"
+      ],
+      "answer": 0,
+      "explanation": "Name identifies the service programmatically."
+    },
+    {
+      "prompt": "What can a task Ready state normally indicate?",
+      "options": [
+        "Always uninstalled",
+        "Always failed",
+        "Waiting for its trigger"
+      ],
+      "answer": 2,
+      "explanation": "A task can be ready without currently running."
+    },
+    {
+      "prompt": "What command reads last task-run information?",
+      "options": [
+        "Get-ScheduledTaskInfo",
+        "Start-Process",
+        "Get-ItemProperty"
+      ],
+      "answer": 0,
+      "explanation": "It reads runtime history data."
+    },
+    {
+      "prompt": "Which is safest when a service is stopped unexpectedly?",
+      "options": [
+        "Change account permissions",
+        "Immediately start or delete services",
+        "Read configuration and logs first"
+      ],
+      "answer": 2,
+      "explanation": "Establish reason before repair."
+    }
+  ]
+}

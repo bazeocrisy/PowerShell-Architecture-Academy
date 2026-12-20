@@ -1,0 +1,358 @@
+{
+  "number": 11,
+  "title": "Windows operating-system architecture",
+  "summary": "Build a mental model of Windows and identify the installed operating system before packaging or deploying anything.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "User mode and kernel mode",
+      "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/gettingstarted/user-mode-and-kernel-mode",
+      "note": "Windows protection boundaries and failure impact."
+    },
+    {
+      "title": "Win32_OperatingSystem",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-operatingsystem",
+      "note": "Operating-system inventory properties."
+    },
+    {
+      "title": "Get-CimInstance inventory",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/samples/getting-wmi-objects--get-ciminstance-?view=powershell-5.1",
+      "note": "Inspect operating-system instances."
+    },
+    {
+      "title": "Win32 app management",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/win32",
+      "note": "Architecture, silent installation and deployment considerations."
+    }
+  ],
+  "sections": [
+    {
+      "title": "What the OS does",
+      "goal": "Explain the layers between hardware and an application.",
+      "teaching": [
+        {
+          "heading": "Windows is the resource manager",
+          "paragraphs": [
+            "When you open PowerShell, the application does not talk directly to every piece of hardware. Windows coordinates access to processing time, storage, memory, networking and devices. It exposes interfaces so that programs can request services without needing to know the implementation of the physical device. The kernel and drivers perform privileged operations while most application code runs with a restricted view of the machine.",
+            "At an endpoint, several layers matter: the physical or virtual hardware, the boot and OS layer, system services and libraries, applications, and the user profile. A software installation may place a binary, register a service, add configuration data, and create a shortcut. Each artifact belongs to a layer. Finding the shortcut tells you only about the shortcut; it is not proof that the application binary or required service is healthy."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "For an Intune engineer, separate the delivery mechanism from the product. An Intune deployment can return success while the product remains unusable because a runtime dependency, wrong architecture, or permissions mismatch prevents launch. Gather evidence at each layer before deciding to reinstall. In this lesson the web lab uses one fictional Windows 11 machine; displayed values are not data from your own computer."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: What the OS does",
+        "items": [
+          {
+            "label": "Hardware",
+            "detail": "CPU, memory, storage"
+          },
+          {
+            "label": "Windows kernel and drivers",
+            "detail": "Privileged resource management"
+          },
+          {
+            "label": "System services and APIs",
+            "detail": "Managed interfaces"
+          },
+          {
+            "label": "Applications and profile",
+            "detail": "Workload and user settings"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "An inventory request arrives for LAB-W11. Observe OS facts without changing the machine.",
+        "steps": [
+          {
+            "command": "Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object Caption, BuildNumber",
+            "output": "Caption                  BuildNumber\n-------                  -----------\nMicrosoft Windows 11 Pro 26100",
+            "instruction": "Read the installed OS name and base build.",
+            "explanation": "CIM queries the operating-system provider and Select-Object returns only two requested properties."
+          },
+          {
+            "command": "$env:SystemRoot",
+            "output": "C:\\Windows",
+            "instruction": "Read the system root of this process.",
+            "explanation": "The environment exposes the Windows directory; do not assume every installation uses the same drive."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the OS architecture using CIM: select only OSArchitecture.",
+          "command": "Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object OSArchitecture",
+          "output": "OSArchitecture\n--------------\n64-bit",
+          "hint": "Use the same CIM class and replace the selected properties.",
+          "explanation": "Architecture is a separate property; it is not inferred from the display caption."
+        },
+        "realPractice": "On your personal Windows VM, run the read-only queries and compare the values to Settings > System > About."
+      },
+      "questions": [
+        {
+          "prompt": "Which layer allocates resources to applications?",
+          "options": [
+            "Application shortcut",
+            "Deployment assignment",
+            "Operating system"
+          ],
+          "answer": 2,
+          "explanation": "Windows mediates resource requests."
+        },
+        {
+          "prompt": "A shortcut exists. What can you conclude?",
+          "options": [
+            "Only the shortcut is present",
+            "The app is fully healthy",
+            "A service is running"
+          ],
+          "answer": 0,
+          "explanation": "A shortcut alone does not verify installation."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Version, edition, and build",
+      "goal": "Distinguish Windows marketing release, edition, version and servicing revision.",
+      "teaching": [
+        {
+          "heading": "Identify exactly what is installed",
+          "paragraphs": [
+            "Windows 11 identifies the operating-system family. Pro or Enterprise identifies the edition and potentially different licensing and capabilities. A name such as 24H2 is a release label; a numeric build is the underlying OS baseline. The update build revision (UBR) adds the servicing revision to the base build. Two computers can both be on 24H2 but have different servicing levels.",
+            "Win32_OperatingSystem supplies Caption, Version, BuildNumber and OSArchitecture. Version may begin with 10.0 for Windows 11; that internal version component does not mean the machine is Windows 10. For the complete displayed build, retrieve CurrentBuild and UBR from the CurrentVersion registry key. DisplayVersion is another useful field. Treat missing or inconsistent values as evidence to investigate, rather than inventing a mapping."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "A Win32 app requirement may restrict the OS version and architecture, while a detection rule answers whether the desired application is present. Those are different decisions: eligible versus installed. When troubleshooting a patch, compare the complete installed build against the release documentation, not just the release label. An example base build 26100 and hypothetical revision 1000 produce 26100.1000; the example revision is not a statement about a current release."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Version, edition, and build",
+        "items": [
+          {
+            "label": "Caption / edition",
+            "detail": "Windows 11 Pro"
+          },
+          {
+            "label": "DisplayVersion",
+            "detail": "24H2"
+          },
+          {
+            "label": "Base build",
+            "detail": "26100"
+          },
+          {
+            "label": "UBR",
+            "detail": "1000 (fictional exercise)"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Build an identification record.",
+        "steps": [
+          {
+            "command": "Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object Caption, Version",
+            "output": "Caption                  Version\n-------                  -------\nMicrosoft Windows 11 Pro 10.0.26100",
+            "instruction": "Compare the family and internal version.",
+            "explanation": "The Version field uses the OS internal version scheme."
+          },
+          {
+            "command": "Get-ItemProperty -Path \"HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\" | Select-Object DisplayVersion, CurrentBuild, UBR",
+            "output": "DisplayVersion CurrentBuild UBR\n-------------- ------------ ---\n24H2           26100        1000",
+            "instruction": "Read the release and build revision (simulated).",
+            "explanation": "The registry provider reads named settings; UBR is the revision component."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read only the release label from that same registry key using Select-Object.",
+          "command": "Get-ItemProperty -Path \"HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\" | Select-Object DisplayVersion",
+          "output": "DisplayVersion\n--------------\n24H2",
+          "hint": "Keep the quoted key path; choose DisplayVersion.",
+          "explanation": "The label answers the release question but not the precise update level."
+        },
+        "realPractice": "In a personal VM run winver and compare its build with the read-only registry query. Do not change the registry."
+      },
+      "questions": [
+        {
+          "prompt": "Which identifies the precise servicing level better?",
+          "options": [
+            "Edition alone",
+            "Release label alone",
+            "Base build plus revision"
+          ],
+          "answer": 2,
+          "explanation": "A revision differentiates patches within a build."
+        },
+        {
+          "prompt": "What does Version 10.0 alone prove?",
+          "options": [
+            "Neither Windows 10 nor Windows 11 by itself",
+            "Windows 10 only",
+            "The latest update is installed"
+          ],
+          "answer": 0,
+          "explanation": "Check the caption and build too."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Inventory before deployment",
+      "goal": "Collect device properties and distinguish requirements from detection.",
+      "teaching": [
+        {
+          "heading": "Turn facts into a decision",
+          "paragraphs": [
+            "Inventory is not the same thing as compliance. A device inventory says what was observed at a particular time. A requirement is a policy decision based on those observations. Detection investigates the installed application’s state. The best scripts keep these roles separate instead of reporting an installation failure when the real issue is unsupported architecture.",
+            "Get-CimInstance returns objects, which you can filter and select without parsing formatted text. A Boolean comparison such as -eq returns True or False. Use the right data type: a base build may be provided as a string, so casting to an integer makes a numeric threshold meaningful. A single successful comparison is only one requirement; the architecture and vendor support must still be checked."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "Document your assumptions before packaging: OS edition and release, native CPU architecture, minimum build, required runtime, execution identity, permitted reboot and logging location. Save a clean-device baseline and test eligible and ineligible scenarios. Do not use this lesson’s artificial minimum build to determine production patch eligibility; use the vendor support matrix and Microsoft documentation for your actual target."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Inventory before deployment",
+        "items": [
+          {
+            "label": "Collect",
+            "detail": "Caption, base build, bitness"
+          },
+          {
+            "label": "Evaluate",
+            "detail": "Compare to documented requirements"
+          },
+          {
+            "label": "Deploy",
+            "detail": "Only to eligible test devices"
+          },
+          {
+            "label": "Verify",
+            "detail": "Separate detection and health evidence"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Evaluate a hypothetical product supporting base build 26100 or later.",
+        "steps": [
+          {
+            "command": "(Get-CimInstance -ClassName Win32_OperatingSystem).BuildNumber",
+            "output": "26100",
+            "instruction": "Extract a single property from an object.",
+            "explanation": "The expression returns the base build string."
+          },
+          {
+            "command": "[int](Get-CimInstance -ClassName Win32_OperatingSystem).BuildNumber -ge 26100",
+            "output": "True",
+            "instruction": "Compare numerically to the hypothetical minimum.",
+            "explanation": "The cast converts to an integer before comparing."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether this base build is at least 26200.",
+          "command": "[int](Get-CimInstance -ClassName Win32_OperatingSystem).BuildNumber -ge 26200",
+          "output": "False",
+          "hint": "Change the number after -ge.",
+          "explanation": "A false requirement does not prove the app itself failed; the OS is below the exercise threshold."
+        },
+        "realPractice": "Repeat in a personal VM using an arbitrary hypothetical threshold, record the Boolean, and explain what it cannot tell you."
+      },
+      "questions": [
+        {
+          "prompt": "Which is a requirement?",
+          "options": [
+            "Minimum supported OS build",
+            "Installer exit code",
+            "App file version equals target"
+          ],
+          "answer": 0,
+          "explanation": "A requirement determines eligibility."
+        },
+        {
+          "prompt": "Why cast BuildNumber to int?",
+          "options": [
+            "Change the installed build",
+            "Grant administrative rights",
+            "Compare values numerically"
+          ],
+          "answer": 2,
+          "explanation": "The cast changes expression type only."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A Windows 11 app crashes despite successful delivery. Why inspect layers?",
+      "options": [
+        "Windows cannot run apps",
+        "Delivery success is not proof of application health",
+        "Intune replaces the OS"
+      ],
+      "answer": 1,
+      "explanation": "Dependencies, context and services matter."
+    },
+    {
+      "prompt": "Which property identifies the OS base build?",
+      "options": [
+        "BuildNumber",
+        "OSArchitecture",
+        "Caption"
+      ],
+      "answer": 0,
+      "explanation": "BuildNumber gives the base build."
+    },
+    {
+      "prompt": "24H2 appears on two different revisions. Is update state necessarily identical?",
+      "options": [
+        "Yes",
+        "No",
+        "Only if usernames match"
+      ],
+      "answer": 1,
+      "explanation": "Release version alone does not establish revision."
+    },
+    {
+      "prompt": "For supported OS versions, what is evaluated before install?",
+      "options": [
+        "Uninstall command",
+        "Requirements",
+        "App shortcut"
+      ],
+      "answer": 1,
+      "explanation": "Requirements determine applicability."
+    },
+    {
+      "prompt": "What does Get-CimInstance return for Win32_OperatingSystem?",
+      "options": [
+        "Operating-system object",
+        "New process token",
+        "Installation package"
+      ],
+      "answer": 0,
+      "explanation": "It reads management-provider data."
+    }
+  ]
+}

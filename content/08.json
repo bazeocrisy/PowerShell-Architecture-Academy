@@ -1,0 +1,345 @@
+{
+  "number": 8,
+  "title": "Comparisons and logical operators",
+  "summary": "Write explicit Boolean evidence rules for version criteria and installed-state checks.",
+  "minutes": 50,
+  "sources": [
+    {
+      "title": "Comparison operators",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_comparison_operators",
+      "note": "Equality, relational and matching operators."
+    },
+    {
+      "title": "Logical operators",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_logical_operators",
+      "note": "Combine Boolean expressions."
+    },
+    {
+      "title": "Variables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_variables",
+      "note": "Values and types."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Compare scalar values deliberately",
+      "goal": "Distinguish equality, inequality and ordering.",
+      "teaching": [
+        {
+          "heading": "Comparison vocabulary",
+          "paragraphs": [
+            "Unlike assignment =, PowerShell uses -eq for equality and -ne for inequality. -gt and -lt mean greater and less, while -ge and -le include equality. On two scalar values these comparisons return Boolean results. The type of the left-hand value influences conversion of the right-hand operand. Keep types intentional so comparisons express the requirement.",
+            "When comparing application versions, strings may be misleading. [version]'1.10' -gt [version]'1.2' returns true because component 10 is larger than 2, unlike a simple lexical comparison. The System.Version type supports standard numeric components; vendor labels or special suffixes require validation and appropriate parsing. Numeric installer exit codes should be compared as integers."
+          ]
+        },
+        {
+          "heading": "Version floors and exact matches",
+          "paragraphs": [
+            "A required minimum version usually uses -ge, not -eq. An exact version requirement uses -eq. Evaluate both boundaries: a candidate below the minimum should fail, an exactly equal candidate should succeed, and one above the minimum should succeed if upgrades meet policy. The operator is a concise expression of your deployment policy, not evidence that a product is installed."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Version floor 2.1",
+        "items": [
+          {
+            "label": "2.0",
+            "detail": "Below → false"
+          },
+          {
+            "label": "2.1",
+            "detail": "Equal → true"
+          },
+          {
+            "label": "2.2",
+            "detail": "Above → true"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare known sample values.",
+        "steps": [
+          {
+            "command": "5 -eq 5",
+            "output": "True",
+            "instruction": "Test numeric equality.",
+            "explanation": "-eq compares; it does not assign."
+          },
+          {
+            "command": "[version]'1.10' -gt [version]'1.2'",
+            "output": "True",
+            "instruction": "Compare validated numeric version values.",
+            "explanation": "The minor version component 10 exceeds 2."
+          }
+        ],
+        "challenge": {
+          "prompt": "Test whether version 2.1 meets a minimum of 2.1 using -ge and [version] values.",
+          "command": "[version]'2.1' -ge [version]'2.1'",
+          "output": "True",
+          "hint": "Use -ge for greater than or equal.",
+          "explanation": "The boundary meets the minimum because equality is included."
+        },
+        "realPractice": "On a personal session compare [version]'2.0', '2.1' and '2.2' against [version]'2.1'. Use casts consistently and explain each result."
+      },
+      "questions": [
+        {
+          "prompt": "Which operator includes equality when checking a minimum?",
+          "options": [
+            "=",
+            "-ge",
+            "-gt"
+          ],
+          "answer": 1,
+          "explanation": "-ge means greater than or equal."
+        },
+        {
+          "prompt": "Why use validated [version] objects for numeric version comparison?",
+          "options": [
+            "They compare numeric components",
+            "They change the installed product",
+            "They inspect the registry automatically"
+          ],
+          "answer": 0,
+          "explanation": "Use structured version comparison."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Wildcards, regex and membership",
+      "goal": "Use appropriate comparisons for names and collections.",
+      "teaching": [
+        {
+          "heading": "Match meaning, not just substrings",
+          "paragraphs": [
+            "-like uses wildcard patterns; * represents any sequence of characters and ? a single character. -match uses regular expressions; the pattern ^Agent$ matches the entire name Agent. Regular expressions can express stricter patterns, but their metacharacters differ from wildcard syntax. PowerShell's default string comparisons are generally case-insensitive; -ceq and -clike provide case-sensitive variants when required.",
+            "For a collection, -contains tests whether the left collection contains the exact right value. -in reverses that orientation. These do not search substrings. When the left operand is a collection, ordinary equality or wildcard comparisons can return matching members rather than a Boolean, which may surprise beginners. Use explicit membership or a clear filtering step."
+          ]
+        },
+        {
+          "heading": "Application names and product codes",
+          "paragraphs": [
+            "When searching registry display names, a broad pattern may include helper components, other products or localized variants. Prefer supported stable identifiers where available, such as a documented product code for an MSI, and combine that with appropriate architecture and version evidence. Pattern matching is a tool, not a substitute for knowing the deployment criterion."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Match types",
+        "items": [
+          {
+            "label": "-eq",
+            "detail": "Exact value equality"
+          },
+          {
+            "label": "-like",
+            "detail": "Wildcard pattern"
+          },
+          {
+            "label": "-match",
+            "detail": "Regular expression"
+          },
+          {
+            "label": "-contains",
+            "detail": "Collection membership"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare fictional software identifiers.",
+        "steps": [
+          {
+            "command": "'Contoso Agent 2.0' -like 'Contoso Agent*'",
+            "output": "True",
+            "instruction": "Match a name prefix with a wildcard.",
+            "explanation": "The wildcard permits trailing content, which may include unwanted variants."
+          },
+          {
+            "command": "@('Alpha','Beta') -contains 'Beta'",
+            "output": "True",
+            "instruction": "Check exact membership in an array.",
+            "explanation": "-contains tests membership, not a substring."
+          }
+        ],
+        "challenge": {
+          "prompt": "Test exact membership of Gamma in the array containing Alpha and Beta.",
+          "command": "@('Alpha','Beta') -contains 'Gamma'",
+          "output": "False",
+          "hint": "Place the array before -contains.",
+          "explanation": "Gamma is not an exact element of the collection."
+        },
+        "realPractice": "Experiment with 'Agent Beta' -like 'Agent*' and 'Agent Beta' -match '^Agent$'. Compare the outcomes and explain why broad matches may be unsafe."
+      },
+      "questions": [
+        {
+          "prompt": "Which operator uses wildcard patterns?",
+          "options": [
+            "-ge",
+            "-contains",
+            "-like"
+          ],
+          "answer": 2,
+          "explanation": "-like applies wildcard matching."
+        },
+        {
+          "prompt": "What does @('Alpha','Beta') -contains 'Bet' return?",
+          "options": [
+            "False",
+            "True",
+            "The string Beta"
+          ],
+          "answer": 0,
+          "explanation": "-contains tests exact membership."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Combine predicates and handle missing values",
+      "goal": "Use AND, OR, NOT and short-circuit guards.",
+      "teaching": [
+        {
+          "heading": "Combine evidence",
+          "paragraphs": [
+            "-and requires both operands to be truthy, -or accepts either and -not negates a condition. Use parentheses for readable grouping. For example, ($present -and ($version -ge $minimum)) requires presence plus the version criterion. Logical operators short-circuit: if the left operand of -and is false, the right operand is not evaluated. This can avoid accessing a missing object when the left-hand guard establishes presence.",
+            "Test for null deliberately: $null -ne $record is a scalar-style null check, avoiding surprises when the record happens to be a collection. A nonempty string 'False' can be truthy, so use actual Boolean values for presence. Avoid assuming an error implies false; later error-handling modules distinguish not found from unable to query."
+          ]
+        },
+        {
+          "heading": "Truth-table thinking",
+          "paragraphs": [
+            "Test all combinations of key conditions. A missing app should fail a presence-and-version detection, an existing outdated app should fail, an existing compliant app should pass. An unexpected null version or query failure needs a designed outcome. These labs exercise only Boolean logic; later modules implement the actual Intune detection contract."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "AND truth table",
+        "items": [
+          {
+            "label": "Present=true, version OK=true",
+            "detail": "true"
+          },
+          {
+            "label": "Present=true, version OK=false",
+            "detail": "false"
+          },
+          {
+            "label": "Present=false, version OK=true",
+            "detail": "false"
+          },
+          {
+            "label": "Present=false, version OK=false",
+            "detail": "false"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Evaluate fictional evidence conditions in memory.",
+        "steps": [
+          {
+            "command": "$present = $true; $versionOK = $false; $present -and $versionOK",
+            "output": "False",
+            "instruction": "Require both presence and acceptable version.",
+            "explanation": "The outdated sample fails."
+          },
+          {
+            "command": "$record = $null; $null -ne $record -and $record.Name -eq 'Agent'",
+            "output": "False",
+            "instruction": "Guard the property access with a null check.",
+            "explanation": "The left-hand condition is false, so -and does not need to evaluate the property."
+          }
+        ],
+        "challenge": {
+          "prompt": "Evaluate $true -and $true.",
+          "command": "$true -and $true",
+          "output": "True",
+          "hint": "An AND condition needs both inputs to be true.",
+          "explanation": "Both fictional conditions pass."
+        },
+        "realPractice": "Build a four-row truth table locally using $true and $false. Add a null guard before reading a fictional object property."
+      },
+      "questions": [
+        {
+          "prompt": "When does -and return true?",
+          "options": [
+            "Either operand is true",
+            "Neither operand is true",
+            "Both operands evaluate true"
+          ],
+          "answer": 2,
+          "explanation": "AND requires both."
+        },
+        {
+          "prompt": "Why put a presence guard before property access in an AND expression?",
+          "options": [
+            "A false left side short-circuits the right side",
+            "It writes properties to the registry",
+            "It converts any exception to success"
+          ],
+          "answer": 0,
+          "explanation": "Short-circuit logic can prevent an unnecessary evaluation."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "What does 5 -lt 3 return?",
+      "options": [
+        "True",
+        "3",
+        "False"
+      ],
+      "answer": 2,
+      "explanation": "Five is not less than three."
+    },
+    {
+      "prompt": "What does [version]'1.10' -gt [version]'1.2' yield?",
+      "options": [
+        "False",
+        "1.10",
+        "True"
+      ],
+      "answer": 2,
+      "explanation": "Minor component 10 > 2."
+    },
+    {
+      "prompt": "Which pattern operator uses a regular expression?",
+      "options": [
+        "-contains",
+        "-ge",
+        "-match"
+      ],
+      "answer": 2,
+      "explanation": "-match evaluates regular expressions."
+    },
+    {
+      "prompt": "What does $true -and $false yield?",
+      "options": [
+        "True",
+        "Null",
+        "False"
+      ],
+      "answer": 2,
+      "explanation": "Both sides must pass."
+    },
+    {
+      "prompt": "What is the suitable condition for presence plus minimum version?",
+      "options": [
+        "$present -or ($version -ge $minimum)",
+        "$present = $minimum",
+        "$present -and ($version -ge $minimum)"
+      ],
+      "answer": 2,
+      "explanation": "Both criteria are required."
+    }
+  ]
+}

@@ -1,0 +1,371 @@
+{
+  "number": 30,
+  "title": "Read install, uninstall and Intune logs",
+  "summary": "Correlate layered diagnostic evidence, read MSI outcomes, and create an evidence-based troubleshooting record.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Windows Installer logging",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/logging",
+      "note": "Logging behavior and sensitive data"
+    },
+    {
+      "title": "Windows Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/command-line-options",
+      "note": "MSI install, uninstall and verbose log arguments"
+    },
+    {
+      "title": "MSI installation error 1603",
+      "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/application-management/msi-installation-error-1603",
+      "note": "Common root causes for MSI failures"
+    },
+    {
+      "title": "Windows Installer error codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/error-codes",
+      "note": "MSI exit code semantics"
+    },
+    {
+      "title": "Intune Management Extension",
+      "url": "https://learn.microsoft.com/en-us/intune/intune-service/apps/intune-management-extension",
+      "note": "Client-side logs"
+    },
+    {
+      "title": "Troubleshoot Win32 apps",
+      "url": "https://learn.microsoft.com/en-ie/intune/app-management/deployment/troubleshoot-win32",
+      "note": "Log collection and interpretation"
+    }
+  ],
+  "sections": [
+    {
+      "title": "The logs belong to different layers",
+      "goal": "Know which log answers which question.",
+      "teaching": [
+        {
+          "heading": "Think by layer, not one log",
+          "paragraphs": [
+            "A wrapper log records intended command, identity, payload version and process result. An MSI verbose log records internal installer actions, errors and final status. An Intune Management Extension log describes management policy, content processing, applicability, execution and reported detection. A native installer can fail even though the management engine successfully started the command."
+          ]
+        },
+        {
+          "heading": "Locations and hygiene",
+          "paragraphs": [
+            "IME logs typically live in C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs. AppWorkload.log covers Win32 workload and AppActionProcessor.log contains applicability and detection activity. IntuneManagementExtension.log covers core check-in and policy/reporting; AgentExecutor.log covers PowerShell script execution activities. Preserve relevant log slices and time zone before a roll-over. Avoid personal identifiers, secrets or tokens in copied logs."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "The logs belong to different layers — mental model",
+        "items": [
+          {
+            "label": "IME",
+            "detail": "Deployment orchestration"
+          },
+          {
+            "label": "Wrapper",
+            "detail": "Command/context/exit code"
+          },
+          {
+            "label": "MSI",
+            "detail": "Install-engine internals"
+          },
+          {
+            "label": "Detection",
+            "detail": "Final evidence"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture logs are condensed synthetic lines, not verbatim Microsoft logs.",
+        "steps": [
+          {
+            "command": "Get-Content 'C:\\Lab\\Logs\\Wrapper.log' -Tail 3",
+            "output": "2026-12-19T14:05:01Z Context=SYSTEM\n2026-12-19T14:05:02Z Installer launched\n2026-12-19T14:06:15Z ExitCode=1603",
+            "instruction": "Read recent wrapper entries.",
+            "explanation": "The installer launched but failed."
+          },
+          {
+            "command": "Get-Content 'C:\\Lab\\Logs\\Viewer-install.log' -Tail 2",
+            "output": "Action ended: InstallFinalize. Return value 3.\nMainEngineThread is returning 1603",
+            "instruction": "Read final installer evidence.",
+            "explanation": "The engine confirms failure; inspect earlier context."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the last 3 entries of fictional C:\\Lab\\Logs\\AppWorkload.log with Get-Content -Tail 3.",
+          "command": "Get-Content 'C:\\Lab\\Logs\\AppWorkload.log' -Tail 3",
+          "output": "14:05:00Z App=Viewer Intent=Required\n14:05:02Z Launch wrapper\n14:06:16Z Install result 1603",
+          "hint": "Use the same Get-Content pattern.",
+          "explanation": "Management orchestration observed the child outcome."
+        },
+        "realPractice": "On a personal lab PC with sample logs, practice Get-Content -Tail 10. If no IME is installed, use the course fixtures instead."
+      },
+      "questions": [
+        {
+          "prompt": "Which layer best explains why MSI failed internally?",
+          "options": [
+            "Wallpaper",
+            "MSI verbose log",
+            "Source ZIP size"
+          ],
+          "answer": 1,
+          "explanation": "Installer internals are captured in its log."
+        },
+        {
+          "prompt": "Which log is commonly used for Win32 deployment activity?",
+          "options": [
+            "AppWorkload.log",
+            "A random browser log",
+            "Only WindowsUpdate.log"
+          ],
+          "answer": 0,
+          "explanation": "AppWorkload records Win32 app activity."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Find the relevant installer failure",
+      "goal": "Search and correlate detail instead of relying on the final error.",
+      "teaching": [
+        {
+          "heading": "MSI 1603 is a result, not root cause",
+          "paragraphs": [
+            "MSI 1603 is a generic fatal installation error. Common specific causes include insufficient access to the target location or an incompatible existing state, but the code alone does not establish one cause. In a verbose log, a failing MSI action can have Return value 3. Search the log for these entries, then inspect preceding context for the earliest actionable failure. The rollback itself may produce additional messages."
+          ]
+        },
+        {
+          "heading": "Preserve context",
+          "paragraphs": [
+            "Select-String can show lines matching a pattern with surrounding context. Use time and action name to correlate the wrapper launch with the correct MSI execution. Do not assume every Error line is fatal; examine what failed, whether rollback started and the final engine return. Reproduce using approved test media on a disposable VM."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Find the relevant installer failure — mental model",
+        "items": [
+          {
+            "label": "Final code",
+            "detail": "1603 generic result"
+          },
+          {
+            "label": "Search",
+            "detail": "Return value 3"
+          },
+          {
+            "label": "Context",
+            "detail": "Earlier specific error"
+          },
+          {
+            "label": "Hypothesis",
+            "detail": "Validate in VM"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Synthetic verbose log includes an explicit access-denied diagnostic.",
+        "steps": [
+          {
+            "command": "Select-String -Path 'C:\\Lab\\Logs\\Viewer-install.log' -Pattern 'Return value 3' -Context 2,1",
+            "output": "  Action start: InstallFiles\n  Error 1303. Insufficient privileges to access target directory C:\\Program Files\\Contoso.\n> Action ended: InstallFiles. Return value 3.\n  Action start: Rollback",
+            "instruction": "Find failure and preceding context.",
+            "explanation": "This fixture points to insufficient rights; validate the actual ACL/context."
+          },
+          {
+            "command": "Select-String -Path 'C:\\Lab\\Logs\\Wrapper.log' -Pattern 'Context='",
+            "output": "Wrapper.log:1:2026-12-19T14:05:01Z Context=SYSTEM",
+            "instruction": "Identify executing account.",
+            "explanation": "Even SYSTEM can encounter restrictive ACLs; inspect, don't weaken permissions."
+          }
+        ],
+        "challenge": {
+          "prompt": "Search the MSI fixture for Error 1303 using Select-String.",
+          "command": "Select-String -Path 'C:\\Lab\\Logs\\Viewer-install.log' -Pattern 'Error 1303'",
+          "output": "Viewer-install.log:8:Error 1303. Insufficient privileges to access target directory C:\\Program Files\\Contoso.",
+          "hint": "Use the exact error pattern.",
+          "explanation": "Specific evidence supports the access hypothesis."
+        },
+        "realPractice": "On a VM create a synthetic text log with one success and one failure line, then search it with Select-String -Context. Never weaken security ACLs blindly."
+      },
+      "questions": [
+        {
+          "prompt": "Does MSI 1603 alone identify root cause?",
+          "options": [
+            "Yes",
+            "No",
+            "Only if logged as SYSTEM"
+          ],
+          "answer": 1,
+          "explanation": "Look for the specific failing action and context."
+        },
+        {
+          "prompt": "What should be inspected near Return value 3?",
+          "options": [
+            "Preceding action and error context",
+            "Unrelated log from last week",
+            "Only final line"
+          ],
+          "answer": 0,
+          "explanation": "Earlier detail can expose actual cause."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Build an actionable case record",
+      "goal": "Communicate observed facts, hypothesis, correction and verification.",
+      "teaching": [
+        {
+          "heading": "Correlate across layers",
+          "paragraphs": [
+            "Consider a separate case from the preceding 1603 failure. Suppose IME recorded installation attempt at 14:05 UTC, wrapper returned 0 at 14:06 UTC, but AppActionProcessor recorded a failed detection at 14:07 UTC. The execution itself may have succeeded. The next check is expected version, scope and registry view, not reinstalling blindly. A time-aligned sequence helps distinguish policy failure, content download, execution and detection."
+          ]
+        },
+        {
+          "heading": "Separate facts from conclusions",
+          "paragraphs": [
+            "An evidence record should identify version and architecture, command with sensitive values removed, context, native return code, expected and actual evidence, exact relevant log events, a specific hypothesis and safe next diagnostic step. State what you did not verify. After making an approved correction in an isolated test, repeat detection and document before/after evidence."
+          ]
+        },
+        {
+          "heading": "Retention and security",
+          "paragraphs": [
+            "Do not send complete unredacted logs to a public website. Keep evidence in the approved secure location, redact sensitive data, and retain only what the troubleshooting purpose requires. The interactive site uses synthetic lines and never ingests your enterprise logs."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Build an actionable case record — mental model",
+        "items": [
+          {
+            "label": "14:05",
+            "detail": "Execution started"
+          },
+          {
+            "label": "14:06",
+            "detail": "Exit 0"
+          },
+          {
+            "label": "14:07",
+            "detail": "Detection false"
+          },
+          {
+            "label": "Next",
+            "detail": "Check scope/version/view"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "A separate synthetic case: installer exit 0, but management detection remains false.",
+        "steps": [
+          {
+            "command": "Get-Content 'C:\\Lab\\Logs\\AppActionProcessor.log' -Tail 2",
+            "output": "14:07:00Z Target=Viewer minVersion=2.4.0\n14:07:01Z Detection=False",
+            "instruction": "Read final detection decision.",
+            "explanation": "Check rule and actual version."
+          },
+          {
+            "command": "(Get-Item 'C:\\Program Files\\Contoso\\Viewer.exe').VersionInfo.FileVersion",
+            "output": "2.3.0.0",
+            "instruction": "Read actual version.",
+            "explanation": "Desired minimum 2.4 not yet met."
+          }
+        ],
+        "challenge": {
+          "prompt": "Test whether 2.3.0 meets target 2.4.0 using typed comparison.",
+          "command": "[version]'2.3.0' -ge [version]'2.4.0'",
+          "output": "False",
+          "hint": "Use [version] and -ge.",
+          "explanation": "The detection is justified by the simulated actual state."
+        },
+        "realPractice": "Write a sanitized incident note for this scenario: observed success code, failed version rule, actual version, next safe check (validate payload and installer command)."
+      },
+      "questions": [
+        {
+          "prompt": "Code 0 but detection false: what first?",
+          "options": [
+            "Reinstall repeatedly",
+            "Inspect actual evidence and rule",
+            "Disable detection"
+          ],
+          "answer": 1,
+          "explanation": "Diagnose state rather than hiding failure."
+        },
+        {
+          "prompt": "Can complete enterprise logs be uploaded to public learning sites?",
+          "options": [
+            "Yes",
+            "Only if 1603",
+            "No, use approved secure handling and redact"
+          ],
+          "answer": 2,
+          "explanation": "Protect tokens, identities and other sensitive details."
+        }
+      ],
+      "sourceIndexes": [
+        3,
+        4,
+        5
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which evidence best explains a generic MSI error?",
+      "options": [
+        "Failing action and surrounding verbose log context",
+        "Download size",
+        "Desktop background"
+      ],
+      "answer": 0,
+      "explanation": "Earlier actions can reveal specific failure."
+    },
+    {
+      "prompt": "Which log typically contains IME detection/applicability actions?",
+      "options": [
+        "AppActionProcessor.log",
+        "A browser history file",
+        "Only setupapi.dev.log"
+      ],
+      "answer": 0,
+      "explanation": "It tracks app action processing."
+    },
+    {
+      "prompt": "What is 1603?",
+      "options": [
+        "Always access denied",
+        "Generic fatal MSI install error",
+        "Success reboot required"
+      ],
+      "answer": 1,
+      "explanation": "Do not infer precise cause from code alone."
+    },
+    {
+      "prompt": "Why correlate timestamps?",
+      "options": [
+        "To match events across execution and detection layers",
+        "To remove all errors",
+        "To choose random code"
+      ],
+      "answer": 0,
+      "explanation": "Chronology ties evidence to the right attempt."
+    },
+    {
+      "prompt": "What should the case record separate?",
+      "options": [
+        "Observed facts, hypothesis, correction and validation",
+        "Logs and evidence by deleting both",
+        "Only an unsupported guess"
+      ],
+      "answer": 0,
+      "explanation": "Evidence-based troubleshooting makes conclusions reproducible."
+    }
+  ]
+}

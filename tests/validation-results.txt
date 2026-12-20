@@ -1,0 +1,10 @@
+{
+  "modules": 50,
+  "sections": 154,
+  "labTasks": 463,
+  "checks": 313,
+  "assessments": 265,
+  "teachingWords": 25270,
+  "uniqueSources": 136
+}
+VALIDATED + BUNDLED

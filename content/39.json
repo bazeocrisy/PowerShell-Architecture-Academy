@@ -1,0 +1,351 @@
+{
+  "number": 39,
+  "title": "CSV and JSON reporting",
+  "summary": "Produce structured reports, reimport data and retain meaningful types and schema.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Export-Csv",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/export-csv",
+      "note": "Serialize objects into tabular CSV."
+    },
+    {
+      "title": "Import-Csv",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/import-csv",
+      "note": "Read CSV rows as objects."
+    },
+    {
+      "title": "ConvertTo-Json",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertto-json",
+      "note": "JSON serialization and Depth."
+    },
+    {
+      "title": "ConvertFrom-Json",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertfrom-json?view=powershell-7.4",
+      "note": "Parse JSON text back into PowerShell objects"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Object-first reporting",
+      "goal": "Construct stable schemas before formatting.",
+      "teaching": [
+        {
+          "heading": "Data and presentation differ",
+          "paragraphs": [
+            "PowerShell commands often emit rich objects. Select-Object projects properties for a report, and [pscustomobject] lets you create a deliberate row with named fields. Format-Table is intended for display and emits formatting instructions rather than the original data, so putting it upstream of Export-Csv commonly yields useless report entries. Keep objects intact until the final output choice."
+          ]
+        },
+        {
+          "heading": "Design a schema",
+          "paragraphs": [
+            "A meaningful endpoint report might include PackageName, RequiredVersion, ObservedVersion, Status, CheckedAtUtc. Use a separate status for unknown or error rather than guessing missing values. Prefer stable names that do not change between rows, and include only necessary fields. Use synthetic machine names if producing a public teaching report; real device/user identifiers may be sensitive. Decide whether version data is a string for display or a [version] object for computation."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Report pipeline",
+        "items": [
+          {
+            "label": "Source objects",
+            "detail": "CIM or registry facts"
+          },
+          {
+            "label": "Projection",
+            "detail": "Select-Object / PSCustomObject"
+          },
+          {
+            "label": "Serialization",
+            "detail": "CSV or JSON"
+          },
+          {
+            "label": "Consumer",
+            "detail": "Spreadsheet or API client"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Create one fictional package record.",
+        "steps": [
+          {
+            "command": "$row = [pscustomobject]@{Package=\"Example\"; Version=\"2.0\"; Status=\"Detected\"}; $row",
+            "output": "Package Version Status\nExample 2.0     Detected",
+            "instruction": "Build a clear row schema.",
+            "explanation": "Named properties preserve structure."
+          },
+          {
+            "command": "$row | Select-Object Package,Status",
+            "output": "Package Status\nExample Detected",
+            "instruction": "Select specific fields.",
+            "explanation": "Projection reduces output without losing object identity."
+          }
+        ],
+        "challenge": {
+          "prompt": "Display the type name of $row.Version.",
+          "command": "$row.Version.GetType().Name",
+          "output": "String",
+          "hint": "Use GetType().Name on the property.",
+          "explanation": "A report-friendly string is not a Version object for numeric comparison."
+        },
+        "realPractice": "Create a fictional report with two app records and no real endpoint identifiers; use Select-Object before any formatting."
+      },
+      "questions": [
+        {
+          "prompt": "What should precede Export-Csv?",
+          "options": [
+            "Format-Table.",
+            "Start-Transcript.",
+            "Object projection with Select-Object."
+          ],
+          "answer": 2,
+          "explanation": "Keep structured objects until serialization."
+        },
+        {
+          "prompt": "How should query failure be represented?",
+          "options": [
+            "Automatically detected.",
+            "A distinct unknown/error status.",
+            "Delete every row."
+          ],
+          "answer": 1,
+          "explanation": "Report uncertainty accurately."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "CSV for flat tables",
+      "goal": "Export, reimport and interpret text-oriented fields.",
+      "teaching": [
+        {
+          "heading": "CSV structure",
+          "paragraphs": [
+            "CSV stores a header and rows with separated fields. Export-Csv serializes object properties into text, handling quoting as needed. Use -NoTypeInformation for portable CSV across Windows PowerShell 5.1 and newer engines. Choose an explicit encoding, especially with international text. CSV is convenient for tabular files but is unsuitable for preserving nested objects directly; select or flatten required fields before export."
+          ]
+        },
+        {
+          "heading": "Import and type conversion",
+          "paragraphs": [
+            "Import-Csv parses each row into an object, usually with string-valued properties. Comparing a numeric or version field may need casting before evaluation. A field containing commas can be quoted correctly by Export-Csv; manually joining strings with commas is fragile. Validate the header, row count and types after export. Protect reports from unnecessary identifiers and avoid distributing spreadsheet files containing untrusted formula-like fields without appropriate handling."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Flat CSV",
+        "items": [
+          {
+            "label": "Header",
+            "detail": "Package,Version,Status"
+          },
+          {
+            "label": "Row",
+            "detail": "Example,2.0,Detected"
+          },
+          {
+            "label": "Import",
+            "detail": "String properties"
+          },
+          {
+            "label": "Validate",
+            "detail": "Count and cast as needed"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "C:\\Lab exists; fixture uses the row created in section 1.",
+        "steps": [
+          {
+            "command": "$row | Export-Csv -LiteralPath C:\\Lab\\report.csv -NoTypeInformation -Encoding UTF8; Get-Content C:\\Lab\\report.csv",
+            "output": "\"Package\",\"Version\",\"Status\"\n\"Example\",\"2.0\",\"Detected\"",
+            "instruction": "Export and inspect raw text.",
+            "explanation": "Headers and values form a conventional CSV."
+          },
+          {
+            "command": "$records = Import-Csv -LiteralPath C:\\Lab\\report.csv; $records.Version.GetType().Name",
+            "output": "String",
+            "instruction": "Reimport and inspect type.",
+            "explanation": "CSV fields are strings on import."
+          }
+        ],
+        "challenge": {
+          "prompt": "Import the report and compare the first version with 1.9 as a Version value.",
+          "command": "[version](Import-Csv -LiteralPath C:\\Lab\\report.csv).Version -ge [version]\"1.9\"",
+          "output": "True",
+          "hint": "Use [version] on the imported property and threshold.",
+          "explanation": "Reimported text must be interpreted before numerical version comparison."
+        },
+        "realPractice": "Create a report under a temporary folder in a VM and reimport it. Keep sample app fields synthetic."
+      },
+      "questions": [
+        {
+          "prompt": "What do CSV fields usually become after import?",
+          "options": [
+            "Strings.",
+            "Registry keys.",
+            "Live Process objects."
+          ],
+          "answer": 0,
+          "explanation": "CSV is text serialization."
+        },
+        {
+          "prompt": "Why use Export-Csv instead of manually concatenating comma-separated values?",
+          "options": [
+            "It executes the installer.",
+            "It always encrypts data.",
+            "It applies CSV field quoting and object property handling."
+          ],
+          "answer": 2,
+          "explanation": "CSV serializer protects fields containing separators."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "JSON for nested and machine-readable reports",
+      "goal": "Serialize object hierarchies and validate representation.",
+      "teaching": [
+        {
+          "heading": "JSON is structured text",
+          "paragraphs": [
+            "JSON supports objects, arrays, strings, numbers, booleans and null. ConvertTo-Json serializes PowerShell objects into JSON; ConvertFrom-Json parses JSON into PowerShell objects. Unlike CSV, JSON can represent a nested device record with an array of package records. Serialization is not a guarantee that every original .NET type and method survives the round trip. Use an agreed schema with clear primitive values."
+          ]
+        },
+        {
+          "heading": "Depth and selection",
+          "paragraphs": [
+            "ConvertTo-Json has a Depth parameter controlling how far nested objects are expanded. The default is 2; nested input may be abbreviated, losing structure, and modern PowerShell warns when depth is exceeded. Set an appropriate depth for a curated schema, verify the resulting JSON, and avoid serializing arbitrary entire system objects. Use ConvertTo-Json -Compress for compact transport; it changes whitespace, not the logical fields."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Nested report",
+        "items": [
+          {
+            "label": "Device",
+            "detail": "Lab-01"
+          },
+          {
+            "label": "Packages",
+            "detail": "Array of app objects"
+          },
+          {
+            "label": "Version",
+            "detail": "Text property"
+          },
+          {
+            "label": "Status",
+            "detail": "Boolean or defined string"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Construct a nested fictional report.",
+        "steps": [
+          {
+            "command": "$report = [pscustomobject]@{Device=\"Lab-01\"; Packages=@([pscustomobject]@{Name=\"Example\"; Detected=$true})}; $report | ConvertTo-Json -Depth 4 -Compress",
+            "output": "{\"Device\":\"Lab-01\",\"Packages\":[{\"Name\":\"Example\",\"Detected\":true}]}",
+            "instruction": "Serialize the nested structure.",
+            "explanation": "JSON preserves an array and Boolean."
+          },
+          {
+            "command": "$json = $report | ConvertTo-Json -Depth 4; ($json | ConvertFrom-Json).Packages[0].Detected",
+            "output": "True",
+            "instruction": "Reparse and inspect a nested field.",
+            "explanation": "Round-trip test confirms the expected nested Boolean."
+          }
+        ],
+        "challenge": {
+          "prompt": "Serialize report compactly, reparse it and display the first package Name.",
+          "command": "$json = $report | ConvertTo-Json -Depth 4 -Compress; ($json | ConvertFrom-Json).Packages[0].Name",
+          "output": "Example",
+          "hint": "Use ConvertFrom-Json, Packages[0], then Name.",
+          "explanation": "The nested item remains accessible after serialization."
+        },
+        "realPractice": "Construct your own two-package report in a VM. Experiment with nested depth and inspect actual JSON instead of assuming data was retained."
+      },
+      "questions": [
+        {
+          "prompt": "Which format preserves nested arrays more naturally?",
+          "options": [
+            "Flat CSV",
+            "JSON",
+            "Unstructured transcript"
+          ],
+          "answer": 1,
+          "explanation": "JSON has native array and object structures."
+        },
+        {
+          "prompt": "What does ConvertTo-Json -Compress change?",
+          "options": [
+            "Boolean values into strings.",
+            "Execution policy.",
+            "Whitespace in the representation, not logical fields."
+          ],
+          "answer": 2,
+          "explanation": "Compression removes formatting spaces and newlines."
+        }
+      ],
+      "sourceIndexes": [
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which technique creates a consistent custom row?",
+      "options": [
+        "Format-Table before export.",
+        "[pscustomobject] with named properties.",
+        "A handwritten display banner."
+      ],
+      "answer": 1,
+      "explanation": "A stable schema supports reliable consumers."
+    },
+    {
+      "prompt": "Which flag avoids old PowerShell type header in CSV?",
+      "options": [
+        "-PassThru",
+        "-Wait",
+        "-NoTypeInformation"
+      ],
+      "answer": 2,
+      "explanation": "This supports portable CSV files."
+    },
+    {
+      "prompt": "Which step is needed for a version string imported from CSV?",
+      "options": [
+        "Cast valid versions to [version] for numeric comparison.",
+        "Sort lexical text blindly.",
+        "Remove the field."
+      ],
+      "answer": 0,
+      "explanation": "Import returns strings."
+    },
+    {
+      "prompt": "What happens if JSON serialization depth is too low?",
+      "options": [
+        "The computer reboots.",
+        "JSON automatically increases depth in every version.",
+        "Nested details may be lost or abbreviated."
+      ],
+      "answer": 2,
+      "explanation": "Depth needs deliberate configuration."
+    },
+    {
+      "prompt": "How do you verify a JSON report rather than assuming it is correct?",
+      "options": [
+        "Check only file name.",
+        "Parse it back and check required fields/types.",
+        "Measure character count."
+      ],
+      "answer": 1,
+      "explanation": "Round-trip validation confirms expected structure."
+    }
+  ]
+}

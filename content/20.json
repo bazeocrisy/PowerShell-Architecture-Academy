@@ -1,0 +1,373 @@
+{
+  "number": 20,
+  "title": "Execution identity: SYSTEM, users, admin and UAC",
+  "summary": "Understand tokens, context, profile scope and privilege expectations for unattended enterprise deployment.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "How User Account Control works",
+      "url": "https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/how-it-works",
+      "note": "Privilege elevation and token inheritance."
+    },
+    {
+      "title": "LocalSystem account",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/services/localsystem-account",
+      "note": "Local service identity and HKCU context."
+    },
+    {
+      "title": "Environment variables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_variables",
+      "note": "Scope and environment provider."
+    },
+    {
+      "title": "Win32 app management",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/win32",
+      "note": "Architecture, silent installation and deployment considerations."
+    },
+    {
+      "title": "Add and assign Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Install behavior, requirements and bitness of detection."
+    },
+    {
+      "title": "whoami command",
+      "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/whoami",
+      "note": "Inspect the current Windows identity."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Identity and access tokens",
+      "goal": "Explain user identity, administrator membership and effective privileges.",
+      "teaching": [
+        {
+          "heading": "Who is the caller? What can the caller do?",
+          "paragraphs": [
+            "Windows attaches access tokens to execution contexts. An access token conveys identity, group membership and privileges used when checking access to objects such as files or registry keys. The same command can succeed in one identity and fail in another because the security context changes. Identity is different from process bitness and neither establishes application state.",
+            "Being a member of a local administrator group does not mean every process runs with the full administrator token. User Account Control allows ordinary activity with restricted privileges and requests elevation for operations that need administrative access. Depending on policy and the user, an elevation request may require consent or administrative credentials. A UAC prompt is not appropriate for a silent deployment."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "For Intune troubleshooting, note whether the command ran in a standard user shell, an elevated user shell or system context. Running a test as administrator may hide a failure that occurs under the configured deployment identity. Use read-only identity inspection first, and apply least privilege. Do not disable UAC or change account memberships to make an example command succeed."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Identity and access tokens",
+        "items": [
+          {
+            "label": "Identity",
+            "detail": "Account/SID"
+          },
+          {
+            "label": "Token",
+            "detail": "Groups and privileges"
+          },
+          {
+            "label": "Object ACL",
+            "detail": "Access checks"
+          },
+          {
+            "label": "Result",
+            "detail": "Allowed or denied"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect fictional standard-user execution.",
+        "steps": [
+          {
+            "command": "whoami",
+            "output": "lab-w11\\labuser",
+            "instruction": "Read the current security identity.",
+            "explanation": "The external Windows command reports the caller, not necessarily the visible desktop user."
+          },
+          {
+            "command": "([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+            "output": "False",
+            "instruction": "Check current token administrator role membership.",
+            "explanation": "The standard token does not currently have the administrator role enabled."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read your current user environment name.",
+          "command": "$env:USERNAME",
+          "output": "LabUser",
+          "hint": "Use the USERNAME environment variable.",
+          "explanation": "The result is contextual; whoami provides token-based identity evidence."
+        },
+        "realPractice": "Inspect whoami in a personal VM standard shell. If permitted, compare an elevated shell; do not alter UAC settings."
+      },
+      "questions": [
+        {
+          "prompt": "Does administrator group membership guarantee every process is elevated?",
+          "options": [
+            "No",
+            "Only on x86",
+            "Yes"
+          ],
+          "answer": 0,
+          "explanation": "UAC can use restricted tokens during ordinary execution."
+        },
+        {
+          "prompt": "What determines object access?",
+          "options": [
+            "OS marketing version",
+            "Execution token and object security",
+            "Process name alone"
+          ],
+          "answer": 1,
+          "explanation": "Windows checks the caller’s security context."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2,
+        5
+      ]
+    },
+    {
+      "title": "LocalSystem and unattended deployment",
+      "goal": "Understand SYSTEM identity, machine access and noninteractive constraints.",
+      "teaching": [
+        {
+          "heading": "SYSTEM is not the person signed in",
+          "paragraphs": [
+            "LocalSystem, also referred to as SYSTEM, is a highly privileged built-in local service identity. A service or management agent running in this context has a different security token from an interactive user. It is not the same as opening a user PowerShell window as administrator. Its environment, current-user registry mapping, profile paths and network behavior can differ.",
+            "LocalSystem can access many machine resources, but still operates within Windows access and security rules; it is not unlimited access to every remote system. When accessing network resources, it may present the computer account in an appropriate domain environment instead of user credentials. A mapped drive available to the logged-in user is not safe to assume available to SYSTEM."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "Intune Win32 apps can be configured for system or user install behavior based on the package requirements. Silent installation is necessary because deployments must not depend on someone responding to prompts. For machine-wide apps, use machine-wide evidence and logs in a suitably protected shared location. For per-user settings use a documented user-context or supported configuration mechanism rather than writing them accidentally into SYSTEM profile data."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: LocalSystem and unattended deployment",
+        "items": [
+          {
+            "label": "Interactive user",
+            "detail": "Own profile and HKCU"
+          },
+          {
+            "label": "Elevated user",
+            "detail": "Same identity with elevated token"
+          },
+          {
+            "label": "SYSTEM",
+            "detail": "Separate service identity/context"
+          },
+          {
+            "label": "Deployment",
+            "detail": "Silent; matching scope"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect fictional SYSTEM execution.",
+        "steps": [
+          {
+            "command": "whoami",
+            "output": "nt authority\\system",
+            "instruction": "Read caller token identity.",
+            "explanation": "This is the LocalSystem service account, not LabUser."
+          },
+          {
+            "command": "$env:USERPROFILE",
+            "output": "C:\\Windows\\System32\\config\\systemprofile",
+            "instruction": "Read the contextual profile in the native SYSTEM fixture.",
+            "explanation": "The path illustrates why user-local data may differ."
+          }
+        ],
+        "challenge": {
+          "prompt": "Construct a shared machine log path instead of using the SYSTEM profile.",
+          "command": "Join-Path $env:ProgramData \"Acme\\Logs\\install.log\"",
+          "output": "C:\\ProgramData\\Acme\\Logs\\install.log",
+          "hint": "Use ProgramData and the relative log child path.",
+          "explanation": "The path is machine-wide; ensure appropriate ACL and directory availability in real code."
+        },
+        "realPractice": "Do not acquire SYSTEM rights on a work machine. Compare the simulated outputs with your normal shell and explain the mismatch."
+      },
+      "questions": [
+        {
+          "prompt": "Is SYSTEM the same as an elevated user token?",
+          "options": [
+            "Yes",
+            "No",
+            "Only on 64-bit Windows"
+          ],
+          "answer": 1,
+          "explanation": "They represent distinct execution identities."
+        },
+        {
+          "prompt": "Can a system-context installation depend on user dialog prompts?",
+          "options": [
+            "Only for a required app",
+            "No",
+            "Always"
+          ],
+          "answer": 1,
+          "explanation": "Intune Win32 installs must be silent."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Plan context-aware detection",
+      "goal": "Combine identity, architecture and artifact location in a repeatable test matrix.",
+      "teaching": [
+        {
+          "heading": "Explain a common false negative",
+          "paragraphs": [
+            "A detection script has to answer the installation question for the execution context selected by the management system. If a machine-installed app writes HKLM and Program Files, testing HKCU or a user’s AppData is unlikely to be authoritative. If the application is genuinely per-user, machine-wide evidence alone may be inaccurate. Match supported install scope, intended identity and registry view.",
+            "Imagine that the program is installed under LabUser’s LocalAppData. A manual test returns True for a user-local executable, but a system-context test queries the SYSTEM LocalAppData and returns False. The program may be installed correctly for LabUser, while the detection rule is wrong for the chosen install behavior. The resolution is to revisit the vendor deployment model and scope, not broaden permissions blindly."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "A robust pilot tests clean and installed states in the same context used by the management engine, records caller identity and process bitness, checks the intended artifact, and investigates errors separately from absence. Include a second disposable user and an uninstall test where supported. You should now be able to narrate the failure in terms of scope and context rather than only repeating a working command."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Plan context-aware detection",
+        "items": [
+          {
+            "label": "Manual test",
+            "detail": "LabUser and local profile"
+          },
+          {
+            "label": "Managed test",
+            "detail": "SYSTEM and separate profile"
+          },
+          {
+            "label": "Mismatch",
+            "detail": "Same relative child, different base"
+          },
+          {
+            "label": "Correction",
+            "detail": "Align install and detection scope"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare simulated evidence from a SYSTEM-context script after a user-only installation.",
+        "steps": [
+          {
+            "command": "Test-Path (Join-Path $env:LOCALAPPDATA \"Acme\\Acme.exe\")",
+            "output": "False",
+            "instruction": "Check current-context per-user app path.",
+            "explanation": "SYSTEM does not inspect LabUser’s local profile through this variable."
+          },
+          {
+            "command": "Test-Path \"HKLM:\\SOFTWARE\\Acme\"",
+            "output": "False",
+            "instruction": "Check a hypothetical machine-wide evidence marker.",
+            "explanation": "The fictional installation is user-only; the machine marker is absent."
+          }
+        ],
+        "challenge": {
+          "prompt": "Record the SYSTEM identity to show why the current profile differs.",
+          "command": "whoami",
+          "output": "nt authority\\system",
+          "hint": "Use the Windows identity command.",
+          "explanation": "This identifies the context of the two negative observations."
+        },
+        "realPractice": "Create a paper matrix comparing standard user, elevated user and simulated SYSTEM, expected location, view and detection outcome. Use no work-tenant resources."
+      },
+      "questions": [
+        {
+          "prompt": "Why is detection false under SYSTEM when a user-local file exists?",
+          "options": [
+            "LOCALAPPDATA resolves for a different identity",
+            "SYSTEM cannot use the filesystem",
+            "The OS must be ARM64"
+          ],
+          "answer": 0,
+          "explanation": "The same relative path maps to a different profile."
+        },
+        {
+          "prompt": "Which remediation is appropriate for an actual scope mismatch?",
+          "options": [
+            "Disable UAC",
+            "Revisit supported install model and matching detection context",
+            "Grant Everyone full control"
+          ],
+          "answer": 1,
+          "explanation": "Fix the model before making any security changes."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "What command reveals the current Windows identity?",
+      "options": [
+        "whoami",
+        "Join-Path",
+        "Get-ComputerInfo"
+      ],
+      "answer": 0,
+      "explanation": "whoami reflects the calling security token."
+    },
+    {
+      "prompt": "What is an access token used for?",
+      "options": [
+        "Identity and access decisions",
+        "CPU scheduling exclusively",
+        "Version number comparison"
+      ],
+      "answer": 0,
+      "explanation": "The token includes security identity information."
+    },
+    {
+      "prompt": "A script works as admin but not standard user. What is the first thing to examine?",
+      "options": [
+        "Rename the script",
+        "Effective token and object permissions",
+        "Disable security controls"
+      ],
+      "answer": 1,
+      "explanation": "Execution rights can differ."
+    },
+    {
+      "prompt": "Should a SYSTEM script assume the user’s mapped drive is available?",
+      "options": [
+        "No",
+        "Only on Windows 11 Pro",
+        "Always"
+      ],
+      "answer": 0,
+      "explanation": "Network resources and user session context differ."
+    },
+    {
+      "prompt": "Which pilot establishes context-aware detection?",
+      "options": [
+        "Only elevated manual testing",
+        "Positive/negative tests in intended identity and view",
+        "Only checking a shortcut"
+      ],
+      "answer": 1,
+      "explanation": "The actual deployment context must be tested."
+    }
+  ]
+}

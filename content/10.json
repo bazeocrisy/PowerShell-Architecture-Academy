@@ -1,0 +1,375 @@
+{
+  "number": 10,
+  "title": "Functions and reusable script structure",
+  "summary": "Package logic into named functions, pass input deliberately and produce predictable output.",
+  "minutes": 50,
+  "sources": [
+    {
+      "title": "Functions",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_functions",
+      "note": "Function syntax, parameters and scope."
+    },
+    {
+      "title": "Advanced functions",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_functions_advanced",
+      "note": "Cmdlet-style behavior."
+    },
+    {
+      "title": "Advanced function parameters",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_functions_advanced_parameters",
+      "note": "Type validation and binding."
+    },
+    {
+      "title": "Return",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_return",
+      "note": "Return and success output."
+    },
+    {
+      "title": "About scripts",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_scripts",
+      "note": "Creating, saving and running PowerShell script files."
+    },
+    {
+      "title": "About execution policies",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies",
+      "note": "Inspect the effective policy rather than bypassing controls."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Define and invoke a reusable function",
+      "goal": "Give a familiar command-shaped name to repeated logic.",
+      "teaching": [
+        {
+          "heading": "Functions collect reusable steps",
+          "paragraphs": [
+            "A function definition uses function Verb-Noun { statements }. Defining it registers the name in the current scope; the function body runs when invoked. The naming convention makes it easier to understand and discover. Functions can accept inputs, run commands, apply conditional logic and emit outputs. For example, function Test-LabReady { Test-Path -LiteralPath 'C:\\Windows' } defines a read-only presence check. Calling Test-LabReady runs that body.",
+            "You can define and call a function within a script or interactive session. Functions generally run in their own local scope; avoid dependence on incidental global variables. Pass the information needed as parameters and return purpose-built results. This makes a function easier to test with known cases."
+          ]
+        },
+        {
+          "heading": "Separate responsibilities",
+          "paragraphs": [
+            "A detection function should observe, not secretly install. A logging function should record evidence without deciding compliance. A wrapper may call functions in sequence to establish state, choose action and report results. In this lesson every function operates only on fictional values or read-only queries; never deploy a first attempt directly to an enterprise endpoint."
+          ]
+        },
+        {
+          "heading": "Save and run your first .ps1 script",
+          "paragraphs": [
+            "A .ps1 file is a text document containing PowerShell code. In a personal Windows VM, create a dedicated training folder such as C:\\Lab. In Notepad or VS Code, enter the two lines function Get-LabName { \"Academy\" } and Get-LabName. In Notepad use Save As, choose All files (*.*) and save as Lesson10.ps1 in that folder; in VS Code choose Save As with the .ps1 extension. Turn on file-name extensions in File Explorer and confirm the file is Lesson10.ps1, not Lesson10.ps1.txt.",
+            "Open a normal, non-elevated PowerShell prompt and enter Set-Location -LiteralPath C:\\Lab. Get-ChildItem -LiteralPath C:\\Lab lists the saved file. Type .\\Lesson10.ps1 to run a script from the current directory. You can also run it from any directory via & \"C:\\Lab\\Lesson10.ps1\"; the call operator & executes the quoted path. PowerShell does not normally search the current directory for an unqualified script name. The expected output for this script is Academy.",
+            "If Windows blocks the script because of execution policy, inspect Get-ExecutionPolicy -List and review the official policy documentation instead of bypassing the control. Only run reviewed scripts on your personal disposable VM. Saving a script and successfully running it is not the same as verifying it can execute under a managed SYSTEM context."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Reusable routine",
+        "items": [
+          {
+            "label": "Define",
+            "detail": "function Test-LabReady { ... }"
+          },
+          {
+            "label": "Invoke",
+            "detail": "Test-LabReady"
+          },
+          {
+            "label": "Execute body",
+            "detail": "Test path"
+          },
+          {
+            "label": "Result",
+            "detail": "Boolean"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Define and invoke simple functions.",
+        "steps": [
+          {
+            "command": "function Get-LabName { 'Academy' }; Get-LabName",
+            "output": "Academy",
+            "instruction": "Define the routine, then call it.",
+            "explanation": "Only invocation executes its body."
+          },
+          {
+            "command": "function Test-LabReady { Test-Path -LiteralPath 'C:\\Windows' }; Test-LabReady",
+            "output": "True",
+            "instruction": "Wrap an existence check in a named function.",
+            "explanation": "The result is a Boolean."
+          }
+        ],
+        "challenge": {
+          "prompt": "Define Get-SampleVersion to emit '2.1' and invoke it.",
+          "command": "function Get-SampleVersion { '2.1' }; Get-SampleVersion",
+          "output": "2.1",
+          "hint": "Use function Verb-Noun, braces, and then the name.",
+          "explanation": "The routine emits a string version, not verified installation evidence."
+        },
+        "realPractice": "Define a harmless Get-Greeting function in your personal session, run it, and inspect it using Get-Command Get-Greeting. Create C:\\Lab if it is your own dedicated empty VM folder, save Lesson10.ps1 as an actual PowerShell file, verify the extension and run it as described above. If a policy blocks execution, document it rather than bypassing the policy."
+      },
+      "questions": [
+        {
+          "prompt": "When does a defined function body run?",
+          "options": [
+            "Only when administrator",
+            "When invoked",
+            "Always when named in a comment"
+          ],
+          "answer": 1,
+          "explanation": "The body runs on invocation."
+        },
+        {
+          "prompt": "Why pass needed data instead of relying on changing global values?",
+          "options": [
+            "It enables remote execution",
+            "It guarantees elevated privileges",
+            "It improves testability and predictable behavior"
+          ],
+          "answer": 2,
+          "explanation": "Explicit inputs reduce hidden dependencies."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Parameters and validation inside functions",
+      "goal": "Design the input contract.",
+      "teaching": [
+        {
+          "heading": "Declare inputs with param",
+          "paragraphs": [
+            "Within a function body, param([string]$Name) declares a parameter accepting string input. Invoke the function using -Name 'Contoso'. Multiple declarations are separated by commas. You can provide default values and type constraints. [CmdletBinding()] before param() enables advanced function behavior, including common parameters. A mandatory [Parameter(Mandatory=$true)] attribute requires an input; validation attributes such as [ValidateSet('Present','Absent')] reject values outside the allowed set.",
+            "A type declaration guides binding but may convert compatible input. It does not guarantee that the value is semantically valid. For version checks, declare [version] types for compatible numeric versions and handle invalid strings deliberately. An installer path argument must still be checked for existence and trusted provenance, even when it is a valid string."
+          ]
+        },
+        {
+          "heading": "Reusable logic is easier to test",
+          "paragraphs": [
+            "A version-comparison function can accept observed and minimum versions and emit a Boolean. You can test the absent, equal and higher boundary cases independently. Do not overload it to install or log secrets. Later you can combine this with verified registry or file evidence."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Function interface",
+        "items": [
+          {
+            "label": "-Observed",
+            "detail": "Input value"
+          },
+          {
+            "label": "-Minimum",
+            "detail": "Required floor"
+          },
+          {
+            "label": "Compare",
+            "detail": "-ge"
+          },
+          {
+            "label": "Output",
+            "detail": "Boolean result"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Write typed functions for name and version checks.",
+        "steps": [
+          {
+            "command": "function Get-LabLabel { param([string]$Name) \"App: $Name\" }; Get-LabLabel -Name 'Agent'",
+            "output": "App: Agent",
+            "instruction": "Pass an explicit Name argument.",
+            "explanation": "param declares an input; interpolation forms the label."
+          },
+          {
+            "command": "function Test-LabVersion { param([version]$Observed,[version]$Minimum) $Observed -ge $Minimum }; Test-LabVersion -Observed '2.2' -Minimum '2.1'",
+            "output": "True",
+            "instruction": "Define a typed comparison function and test a compliant version.",
+            "explanation": "Binding converts valid numeric version text to version objects."
+          }
+        ],
+        "challenge": {
+          "prompt": "Using the same function definition, test the observed version 2.0 against minimum 2.1.",
+          "command": "function Test-LabVersion { param([version]$Observed,[version]$Minimum) $Observed -ge $Minimum }; Test-LabVersion -Observed '2.0' -Minimum '2.1'",
+          "output": "False",
+          "hint": "2.0 is below the minimum; change Observed only.",
+          "explanation": "The function can be tested with predictable input and output."
+        },
+        "realPractice": "On a personal PowerShell session run the comparison function with 2.0, 2.1 and 2.2. Use the same function body and vary inputs."
+      },
+      "questions": [
+        {
+          "prompt": "What does param([string]$Name) declare?",
+          "options": [
+            "A string-oriented named parameter",
+            "A global registry value",
+            "A command alias"
+          ],
+          "answer": 0,
+          "explanation": "The parameter can receive -Name arguments."
+        },
+        {
+          "prompt": "Why specify [version] for numeric version inputs?",
+          "options": [
+            "Silently support all vendor labels",
+            "Automatically patch the machine",
+            "Use version-aware comparison with validated compatible values"
+          ],
+          "answer": 2,
+          "explanation": "Typed version inputs support structured comparisons."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Return values, streams and testability",
+      "goal": "Keep success output intentional.",
+      "teaching": [
+        {
+          "heading": "PowerShell does not require return to emit an object",
+          "paragraphs": [
+            "An expression or command in a function can emit success output to its caller without the return keyword. return exits the function and can emit a value. If an earlier statement has already emitted output, return does not erase it. A function producing both 'Debug message' and $true creates two success-output items, not just one Boolean. This is a common cause of broken checks.",
+            "Diagnostics should use a suitable separate stream or logging mechanism. Write-Verbose messages can be requested by -Verbose for advanced functions; avoid incidental success-stream chatter in a function intended to provide a Boolean. Intune custom detection has a particular process exit code and stdout contract, taught later. A clean helper is not yet a complete detection script."
+          ]
+        },
+        {
+          "heading": "A testing mindset",
+          "paragraphs": [
+            "Choose a contract: for given inputs, what exact type and count of values should be returned? Test known pass, known failure and invalid input. Inspect actual result types and counts. Test in a personal Windows VM and review script context, privilege and architecture before treating results as production evidence. A function that works interactively may behave differently in the host used by a deployment tool."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Output contract",
+        "items": [
+          {
+            "label": "Input",
+            "detail": "Typed values"
+          },
+          {
+            "label": "Success stream",
+            "detail": "Exactly intended result"
+          },
+          {
+            "label": "Verbose stream",
+            "detail": "Optional diagnostics"
+          },
+          {
+            "label": "Caller",
+            "detail": "Consumes result and decides action"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare noisy and clean success output.",
+        "steps": [
+          {
+            "command": "function Test-LabNoisy { 'checking'; return $true }; @(Test-LabNoisy).Count",
+            "output": "2",
+            "instruction": "Count all function success output.",
+            "explanation": "Both the string and Boolean are emitted."
+          },
+          {
+            "command": "function Test-LabClean { [CmdletBinding()] param() Write-Verbose 'checking'; $true }; @(Test-LabClean).Count",
+            "output": "1",
+            "instruction": "Separate diagnostics from success output.",
+            "explanation": "Without -Verbose, only the Boolean appears on success output."
+          }
+        ],
+        "challenge": {
+          "prompt": "Define Test-SampleClean that emits only $false, then use array Count to verify one output value.",
+          "command": "function Test-SampleClean { $false }; @(Test-SampleClean).Count",
+          "output": "1",
+          "hint": "Emit the Boolean without diagnostic strings; capture with @().Count.",
+          "explanation": "A false value is still one Boolean output item."
+        },
+        "realPractice": "In a personal session inspect the noisy and clean examples, then capture the clean result and check .GetType().Name. Write down the function contract before testing."
+      },
+      "questions": [
+        {
+          "prompt": "Does return remove values already emitted by earlier statements?",
+          "options": [
+            "No",
+            "Yes, always",
+            "Only for strings"
+          ],
+          "answer": 0,
+          "explanation": "Previously emitted success output remains."
+        },
+        {
+          "prompt": "What should a Boolean helper provide on the success stream?",
+          "options": [
+            "Any number of progress strings before the Boolean",
+            "A native executable automatically",
+            "Only the intended Boolean output"
+          ],
+          "answer": 2,
+          "explanation": "A predictable result supports callers and testing."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "You saved Lesson10.ps1 in C:\\Lab and have already navigated there. Which command invokes that script?",
+      "options": [
+        ".\\Lesson10.ps1",
+        "Lesson10.ps1.txt",
+        "Get-Help Lesson10.ps1"
+      ],
+      "answer": 0,
+      "explanation": "The .\\ prefix explicitly identifies the script in the current directory; ensure the file really has a .ps1 extension."
+    },
+    {
+      "prompt": "What is a parameter for?",
+      "options": [
+        "Automatically set global environment variables",
+        "Accept explicit caller input",
+        "Guarantee device compliance"
+      ],
+      "answer": 1,
+      "explanation": "Parameters define inputs."
+    },
+    {
+      "prompt": "What should Test-LabVersion -Observed '2.0' -Minimum '2.1' return in the taught implementation?",
+      "options": [
+        "False",
+        "True",
+        "2.1"
+      ],
+      "answer": 0,
+      "explanation": "2.0 falls below the floor."
+    },
+    {
+      "prompt": "How many success objects does a function emit if it outputs 'checking' then return $true?",
+      "options": [
+        "Two",
+        "One",
+        "Zero"
+      ],
+      "answer": 0,
+      "explanation": "Both statements emit success output."
+    },
+    {
+      "prompt": "How should a reusable Boolean helper communicate diagnostic details?",
+      "options": [
+        "Silently report every failure true",
+        "Use a separate diagnostic stream or logging mechanism",
+        "Output arbitrary strings on the success stream"
+      ],
+      "answer": 1,
+      "explanation": "Keep the return contract clean."
+    }
+  ]
+}

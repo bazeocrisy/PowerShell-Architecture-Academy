@@ -1,0 +1,360 @@
+{
+  "number": 38,
+  "title": "WMI and CIM inventory",
+  "summary": "Query local Windows management data with CIM classes and interpret architecture and inventory evidence.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Get-CimInstance",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/cimcmdlets/get-ciminstance",
+      "note": "Class queries, namespace, property selection and filters."
+    },
+    {
+      "title": "Get-WmiObject",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-wmiobject?view=powershell-5.1",
+      "note": "Legacy Windows PowerShell command."
+    },
+    {
+      "title": "Windows Installer reconfigures applications",
+      "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/admin-development/windows-installer-reconfigured-all-applications",
+      "note": "Why Win32_Product queries can trigger consistency checks"
+    },
+    {
+      "title": "Win32_ComputerSystem",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-computersystem",
+      "note": "Reference for computer model, architecture and memory properties"
+    },
+    {
+      "title": "Collect computer information",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/samples/collecting-information-about-computers",
+      "note": "Operating-system and system-model inventory examples"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Management information model",
+      "goal": "Understand namespaces, classes, instances and properties.",
+      "teaching": [
+        {
+          "heading": "The management layer",
+          "paragraphs": [
+            "Windows Management Instrumentation (WMI) exposes management information and operations through providers. Common Information Model (CIM) describes managed resources as classes with properties and methods. Think of Win32_OperatingSystem as the description of an OS record and its instance as the concrete data from a particular device. A namespace groups management classes; many familiar Windows classes are in root/cimv2."
+          ]
+        },
+        {
+          "heading": "Modern query approach",
+          "paragraphs": [
+            "Get-CimInstance is the preferred modern PowerShell query cmdlet on Windows; when querying locally and no computer/session is specified, it accesses local WMI through a COM connection. Get-WmiObject is a legacy Windows PowerShell cmdlet absent from PowerShell 7. A CIM object is a snapshot of returned properties, not a promise that the resource stays unchanged. Query again to refresh the evidence."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Management model",
+        "items": [
+          {
+            "label": "Namespace",
+            "detail": "root/cimv2"
+          },
+          {
+            "label": "Class",
+            "detail": "Win32_OperatingSystem"
+          },
+          {
+            "label": "Instance",
+            "detail": "Current device OS"
+          },
+          {
+            "label": "Properties",
+            "detail": "Caption, Version, BuildNumber"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The simulated device is Windows 11 Enterprise 24H2, base build 26100.",
+        "steps": [
+          {
+            "command": "Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber",
+            "output": "Caption                         Version     BuildNumber\nMicrosoft Windows 11 Enterprise  10.0.26100  26100",
+            "instruction": "Query OS identity.",
+            "explanation": "The base build identifies the OS family but does not give complete update revision."
+          },
+          {
+            "command": "Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object OSArchitecture",
+            "output": "OSArchitecture\n64-bit",
+            "instruction": "Read OS architecture.",
+            "explanation": "This is the OS architecture description reported by this provider."
+          }
+        ],
+        "challenge": {
+          "prompt": "Query only Caption and BuildNumber from the operating system instance.",
+          "command": "Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object Caption,BuildNumber",
+          "output": "Caption                         BuildNumber\nMicrosoft Windows 11 Enterprise  26100",
+          "hint": "Use the same class and Select-Object.",
+          "explanation": "Selection keeps only needed report fields."
+        },
+        "realPractice": "Run local read-only OS queries in a personal Windows VM; compare with winver. CIM BuildNumber may omit the cumulative update revision."
+      },
+      "questions": [
+        {
+          "prompt": "What is a CIM class?",
+          "options": [
+            "A particular reboot event.",
+            "A filename.",
+            "A description of a type of managed resource."
+          ],
+          "answer": 2,
+          "explanation": "An instance represents actual data for the class."
+        },
+        {
+          "prompt": "Which legacy command is not available in PowerShell 7?",
+          "options": [
+            "Get-CimInstance",
+            "Get-WmiObject",
+            "Get-Item"
+          ],
+          "answer": 1,
+          "explanation": "Modern CIM cmdlets replace common legacy WMI querying."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "title": "Filter and select the right inventory",
+      "goal": "Use provider-side filters and avoid risky inventory classes.",
+      "teaching": [
+        {
+          "heading": "Query narrow evidence",
+          "paragraphs": [
+            "Get-CimInstance supports -Filter using WQL-like conditions, for example Name = \"Spooler\" on Win32_Service. Filtering at the provider avoids collecting all instances when you know the target; Select-Object chooses output fields afterward. Properties differ by class. Check Get-Member or the Microsoft class documentation before writing assumptions into a detector."
+          ]
+        },
+        {
+          "heading": "Avoid inappropriate app inventory",
+          "paragraphs": [
+            "Win32_Product can be slow and may trigger Windows Installer consistency checks/reconfiguration for MSI applications. Do not use it for routine deployed-app detection or fleet inventory. For conventional desktop apps use documented package evidence such as uninstall registry entries in both appropriate views, versioned files, or specific product code evidence. Take care to distinguish absent from unable to query. A service existing is useful evidence for a service capability, but not universally proof of a product version."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Narrow query",
+        "items": [
+          {
+            "label": "Class",
+            "detail": "Win32_Service"
+          },
+          {
+            "label": "Filter",
+            "detail": "Name equals target"
+          },
+          {
+            "label": "Select",
+            "detail": "Name, State, StartMode"
+          },
+          {
+            "label": "Interpret",
+            "detail": "Current snapshot only"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture includes Print Spooler running and Windows Update stopped.",
+        "steps": [
+          {
+            "command": "Get-CimInstance -ClassName Win32_Service -Filter \"Name = 'Spooler'\" | Select-Object Name,State,StartMode",
+            "output": "Name     State   StartMode\nSpooler  Running Auto",
+            "instruction": "Query only the given service.",
+            "explanation": "Provider-side filter returns the matching instance."
+          },
+          {
+            "command": "Get-CimInstance -ClassName Win32_Service -Filter \"Name = 'wuauserv'\" | Select-Object Name,State",
+            "output": "Name      State\nwuauserv   Stopped",
+            "instruction": "Query current Windows Update service state.",
+            "explanation": "A stopped service snapshot does not establish update health by itself."
+          }
+        ],
+        "challenge": {
+          "prompt": "Return only Name and StartMode for the Spooler service using a class filter.",
+          "command": "Get-CimInstance -ClassName Win32_Service -Filter \"Name = 'Spooler'\" | Select-Object Name,StartMode",
+          "output": "Name     StartMode\nSpooler  Auto",
+          "hint": "Use -Filter Name = Spooler and select the required fields.",
+          "explanation": "The filtered query avoids unrelated service data."
+        },
+        "realPractice": "Inspect services read-only in a VM. Do not start or stop Windows services merely to learn the syntax."
+      },
+      "questions": [
+        {
+          "prompt": "Which parameter filters matching instances at the provider?",
+          "options": [
+            "-Filter",
+            "-PassThru",
+            "-WhatIf"
+          ],
+          "answer": 0,
+          "explanation": "Filter limits returned matching instances."
+        },
+        {
+          "prompt": "Why avoid Win32_Product for routine detection?",
+          "options": [
+            "It detects every possible application.",
+            "It never returns any data.",
+            "It can initiate MSI consistency checks and is incomplete inventory."
+          ],
+          "answer": 2,
+          "explanation": "MSI-only inventory and side effects make it inappropriate."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Translate inventory into applicability evidence",
+      "goal": "Identify OS and device properties responsibly.",
+      "teaching": [
+        {
+          "heading": "Evidence versus conclusions",
+          "paragraphs": [
+            "Win32_ComputerSystem exposes properties such as Manufacturer, Model and SystemType. Win32_OperatingSystem provides Caption, Version and BuildNumber. These fields can help determine software applicability and troubleshoot mismatches, but a device reporting 26100 does not prove its latest quality update is installed. Full build revision can be obtained through appropriate Windows OS registry properties, combined with update evidence. Do not compare OS architecture descriptions to process architecture as though they were identical."
+          ]
+        },
+        {
+          "heading": "Remote caution",
+          "paragraphs": [
+            "Remote CIM querying requires an authorized target, connectivity and authentication. Get-CimInstance can take -ComputerName or -CimSession; unlike a local read, remote calls cross security boundaries and must be intentionally authorized. Learn with local devices only. In reports, select only relevant fields and do not export personal identifiers or device names into public logs. Error handling matters: a provider issue cannot be interpreted as a compliant device."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Applicability checklist",
+        "items": [
+          {
+            "label": "OS build",
+            "detail": "Major build family"
+          },
+          {
+            "label": "Architecture",
+            "detail": "OS and process independently"
+          },
+          {
+            "label": "Model",
+            "detail": "Hardware compatibility"
+          },
+          {
+            "label": "Other evidence",
+            "detail": "Revision / product / requirements"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture manufacturer Contoso Lab; model VM-01; 16 GiB physical memory.",
+        "steps": [
+          {
+            "command": "Get-CimInstance -ClassName Win32_ComputerSystem | Select-Object Manufacturer,Model,SystemType",
+            "output": "Manufacturer  Model  SystemType\nContoso Lab   VM-01  x64-based PC",
+            "instruction": "Read basic platform fields.",
+            "explanation": "Hardware model supports compatibility analysis."
+          },
+          {
+            "command": "(Get-CimInstance -ClassName Win32_ComputerSystem).TotalPhysicalMemory / 1GB",
+            "output": "16",
+            "instruction": "Convert bytes into GiB.",
+            "explanation": "PowerShell 1GB is 1024 cubed bytes."
+          }
+        ],
+        "challenge": {
+          "prompt": "Return a Boolean indicating fixture physical memory is at least 8 GiB.",
+          "command": "(Get-CimInstance -ClassName Win32_ComputerSystem).TotalPhysicalMemory -ge 8GB",
+          "output": "True",
+          "hint": "Compare bytes with the 8GB numeric multiplier.",
+          "explanation": "This checks a numerical prerequisite without converting to display text."
+        },
+        "realPractice": "Query only a local VM. Compare actual memory and model values; vary in your notes but do not expose them publicly."
+      },
+      "questions": [
+        {
+          "prompt": "Does CIM BuildNumber 26100 prove latest patch installation?",
+          "options": [
+            "Yes.",
+            "No; inspect full revision and update evidence.",
+            "Only if memory is above 8GB."
+          ],
+          "answer": 1,
+          "explanation": "Base build is not full servicing revision."
+        },
+        {
+          "prompt": "How should a provider failure be treated in a requirement script?",
+          "options": [
+            "Assume the prerequisite passed.",
+            "Assume the device is patched.",
+            "Handle it explicitly as unknown/error per contract."
+          ],
+          "answer": 2,
+          "explanation": "Failed query is not trustworthy evidence."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "What does Get-CimInstance return?",
+      "options": [
+        "A permanently live OS object.",
+        "A snapshot of class instances.",
+        "A signed installer."
+      ],
+      "answer": 1,
+      "explanation": "Refresh the query for changed state."
+    },
+    {
+      "prompt": "Which query targets one service?",
+      "options": [
+        "Get-CimInstance -ClassName Win32_Product",
+        "Start-Service Spooler",
+        "Get-CimInstance -ClassName Win32_Service -Filter \"Name = 'Spooler'\""
+      ],
+      "answer": 2,
+      "explanation": "Filter narrows the read."
+    },
+    {
+      "prompt": "Which class is appropriate for basic model and memory evidence?",
+      "options": [
+        "Win32_ComputerSystem",
+        "Win32_Product",
+        "Win32_Process only"
+      ],
+      "answer": 0,
+      "explanation": "ComputerSystem includes platform characteristics."
+    },
+    {
+      "prompt": "Why not rely on Win32_Product for general app detection?",
+      "options": [
+        "It always returns OS build.",
+        "It requires JSON.",
+        "Possible MSI consistency checks and incomplete coverage."
+      ],
+      "answer": 2,
+      "explanation": "Use documented product-specific evidence instead."
+    },
+    {
+      "prompt": "Which statement about remote CIM calls is correct?",
+      "options": [
+        "Run against any device on a network.",
+        "Use only intentionally authorized targets and credentials.",
+        "Remote implies no security boundary."
+      ],
+      "answer": 1,
+      "explanation": "Remote management crosses a security boundary."
+    }
+  ]
+}

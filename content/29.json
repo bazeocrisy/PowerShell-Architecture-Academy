@@ -1,0 +1,369 @@
+{
+  "number": 29,
+  "title": "Application upgrades, dependencies and supersedence",
+  "summary": "Plan app transitions without confusing dependency chains, replacement or in-place updates.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Win32 app supersedence",
+      "url": "https://learn.microsoft.com/en-us/mem/intune/apps/apps-win32-supersedence",
+      "note": "Replacement and in-place upgrade"
+    },
+    {
+      "title": "Add and assign Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Installation intent, return codes, detection and dependencies"
+    },
+    {
+      "title": "UpgradeCode property",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/upgradecode",
+      "note": "Related products"
+    },
+    {
+      "title": "Product codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/product-codes",
+      "note": "Product identity"
+    },
+    {
+      "title": "Windows Installer error codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/error-codes",
+      "note": "MSI exit code semantics"
+    }
+  ],
+  "sections": [
+    {
+      "title": "In-place upgrade versus replacement",
+      "goal": "Understand what the vendor installer changes and what Intune orchestrates.",
+      "teaching": [
+        {
+          "heading": "Choose vendor-supported transition",
+          "paragraphs": [
+            "An in-place upgrade can migrate files, product registration, settings and data under the vendor's installer rules. A replacement instead removes a prior product and installs a new one. Do not force remove-first merely because the new version has a different ProductCode. Some vendors support preserving configuration and migrate it during upgrades; uninstalling first may lose it."
+          ]
+        },
+        {
+          "heading": "Test actual transitions",
+          "paragraphs": [
+            "For a minor MSI update, ProductCode can remain unchanged; a major upgrade generally changes it while a related family may use the same UpgradeCode. ProductCode change does not itself guarantee old product removal. Verify both old and new detection rules after the upgrade and that the new version works with expected settings."
+          ]
+        },
+        {
+          "heading": "Reboot and rollback",
+          "paragraphs": [
+            "Test fresh installation, supported prior releases, unsupported upgrade paths, restart completion and a documented rollback strategy. Never assume the old app can be restored by simply installing its MSI over the new release."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "In-place upgrade versus replacement — mental model",
+        "items": [
+          {
+            "label": "Old target",
+            "detail": "Known version and scope"
+          },
+          {
+            "label": "Vendor path",
+            "detail": "In-place or remove-first"
+          },
+          {
+            "label": "New target",
+            "detail": "Expected detection"
+          },
+          {
+            "label": "Rollback",
+            "detail": "Vendor-supported plan"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Determine whether prior version is below the target.",
+        "steps": [
+          {
+            "command": "[version]'2.3.0' -lt [version]'2.4.0'",
+            "output": "True",
+            "instruction": "Check upgrade eligibility by version.",
+            "explanation": "2.3 is older than target."
+          },
+          {
+            "command": "[version]'2.5.0' -ge [version]'2.4.0'",
+            "output": "True",
+            "instruction": "Check newer deployment state.",
+            "explanation": "Minimum-version goal is already met."
+          }
+        ],
+        "challenge": {
+          "prompt": "Compare 2.4.0 to its exact target using -eq and [version].",
+          "command": "[version]'2.4.0' -eq [version]'2.4.0'",
+          "output": "True",
+          "hint": "Cast both operands.",
+          "explanation": "Current target already installed."
+        },
+        "realPractice": "Draw a VM test matrix for 2.3 -> 2.4, clean install, and existing 2.5; record expected detection for each."
+      },
+      "questions": [
+        {
+          "prompt": "Does new ProductCode prove old product removed?",
+          "options": [
+            "Yes",
+            "No",
+            "Only with same publisher"
+          ],
+          "answer": 1,
+          "explanation": "Vendor upgrade logic determines removal."
+        },
+        {
+          "prompt": "Which should decide remove-first or in-place?",
+          "options": [
+            "The larger package",
+            "The vendor-supported transition",
+            "Random detection rule"
+          ],
+          "answer": 1,
+          "explanation": "Preserve support and user state."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Dependency graph",
+      "goal": "Understand prerequisite relationships as separate applications.",
+      "teaching": [
+        {
+          "heading": "Dependencies versus requirements",
+          "paragraphs": [
+            "Requirements express whether the target device qualifies (architecture, OS or other conditions). Dependencies express prerequisite Win32 app relationships; a dependency can be configured to install automatically when necessary. A runtime dependency can be shared by several apps. Configure and test the runtime's own correct detection instead of using a vague file marker."
+          ]
+        },
+        {
+          "heading": "Think in graphs",
+          "paragraphs": [
+            "Viewer needs Runtime; Runtime may need another component. This is a directed graph, not a list of arbitrary commands. Do not create cycles or design two packages that each require the other first. Keep shared dependencies installed unless official guidance confirms they can be removed safely. The relationship is not a reason to uninstall a runtime whenever the Viewer is removed."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Dependency graph — mental model",
+        "items": [
+          {
+            "label": "Runtime",
+            "detail": "Prerequisite app"
+          },
+          {
+            "label": "Viewer",
+            "detail": "Dependent app"
+          },
+          {
+            "label": "Detection",
+            "detail": "Runtime state validated"
+          },
+          {
+            "label": "Uninstall",
+            "detail": "Do not assume shared runtime should go"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect fixture runtime and target application.",
+        "steps": [
+          {
+            "command": "Test-Path 'C:\\Program Files\\ContosoRuntime\\Runtime.dll'",
+            "output": "True",
+            "instruction": "Check prerequisite binary.",
+            "explanation": "Runtime exists in the fixture."
+          },
+          {
+            "command": "(Get-Item 'C:\\Program Files\\ContosoRuntime\\Runtime.dll').VersionInfo.FileVersion",
+            "output": "5.2.0.0",
+            "instruction": "Read runtime version.",
+            "explanation": "Presence alone isn't enough."
+          }
+        ],
+        "challenge": {
+          "prompt": "Test whether runtime 5.2.0.0 meets required minimum 5.1.0.0.",
+          "command": "[version]'5.2.0.0' -ge [version]'5.1.0.0'",
+          "output": "True",
+          "hint": "Use a typed minimum comparison.",
+          "explanation": "Dependency requirement is satisfied."
+        },
+        "realPractice": "Sketch a graph with two apps sharing a runtime. Explain why deleting the runtime for one app can break the other."
+      },
+      "questions": [
+        {
+          "prompt": "Does uninstalling an app require uninstalling all dependencies?",
+          "options": [
+            "Always",
+            "No, dependencies can be shared",
+            "Only with /qn"
+          ],
+          "answer": 1,
+          "explanation": "Shared components must be considered."
+        },
+        {
+          "prompt": "Which is a device eligibility criterion?",
+          "options": [
+            "OS build requirement",
+            "A new logo",
+            "An uninstall file's name"
+          ],
+          "answer": 0,
+          "explanation": "Requirements gate applicability."
+        }
+      ],
+      "sourceIndexes": [
+        1
+      ]
+    },
+    {
+      "title": "Supersedence and transition evidence",
+      "goal": "Explain relationship direction and two replacement modes.",
+      "teaching": [
+        {
+          "heading": "Intune supersedence",
+          "paragraphs": [
+            "A superseding app updates or replaces an older superseded app. Setting Uninstall previous version to No permits the newer app to install using its own vendor-led upgrade behavior. Setting Yes directs removal of the superseded app when present before installing the superseding app; this can be needed when vendors require clean replacement. The newer app still requires suitable targeting, install command and detection."
+          ]
+        },
+        {
+          "heading": "Validate both identities",
+          "paragraphs": [
+            "Before deployment, check the older app's precise detection and uninstall command, then the new app's detection. If a stale old identity is mistaken for a current version, incorrect reporting or repeated attempts may follow. Also test devices without the old app, devices already on the new version, and failed transitions. Supersedence is not a universal rollback guarantee."
+          ]
+        },
+        {
+          "heading": "Avoid overlapping policy",
+          "paragraphs": [
+            "Plan assignments and old-required policies carefully. Retire obsolete policy only after approved validation. Test in a personal lab or approved isolated tenant; this course does not create assignments."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Supersedence and transition evidence — mental model",
+        "items": [
+          {
+            "label": "Old app",
+            "detail": "Superseded"
+          },
+          {
+            "label": "New app",
+            "detail": "Superseding"
+          },
+          {
+            "label": "No",
+            "detail": "Installer-driven upgrade"
+          },
+          {
+            "label": "Yes",
+            "detail": "Remove old, then install new"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Model an upgrade postcondition with two boolean detection results.",
+        "steps": [
+          {
+            "command": "$oldDetected = $false; $newDetected = $true; $newDetected",
+            "output": "True",
+            "instruction": "Initialize fixture after clean replacement.",
+            "explanation": "New identity detected."
+          },
+          {
+            "command": "$oldDetected",
+            "output": "False",
+            "instruction": "Inspect superseded identity.",
+            "explanation": "Old identity absent."
+          }
+        ],
+        "challenge": {
+          "prompt": "Test that the new app is detected and old app is not: $newDetected -and -not $oldDetected.",
+          "command": "$newDetected -and -not $oldDetected",
+          "output": "True",
+          "hint": "Use -and with -not.",
+          "explanation": "The planned remove-first postcondition is met."
+        },
+        "realPractice": "Given a vendor-supported in-place update and a separately documented remove-first migration, outline two distinct supersedence test cases."
+      },
+      "questions": [
+        {
+          "prompt": "Which app is superseding?",
+          "options": [
+            "The old app being replaced",
+            "The new app replacing old",
+            "The shared dependency"
+          ],
+          "answer": 1,
+          "explanation": "Relationship direction matters."
+        },
+        {
+          "prompt": "What does Uninstall previous version = No mean?",
+          "options": [
+            "Intune removes old app first",
+            "New installer handles transition",
+            "No installation occurs"
+          ],
+          "answer": 1,
+          "explanation": "The vendor installer handles upgrade behavior."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "What should be verified after a major upgrade?",
+      "options": [
+        "Only new download",
+        "New detection and expected old state/settings",
+        "Only old file size"
+      ],
+      "answer": 1,
+      "explanation": "Test final state."
+    },
+    {
+      "prompt": "What is the correct distinction?",
+      "options": [
+        "Dependencies are prerequisites; requirements are eligibility conditions",
+        "Both always mean reboot",
+        "Dependencies define screen resolution only"
+      ],
+      "answer": 0,
+      "explanation": "Different deployment roles."
+    },
+    {
+      "prompt": "Can a dependency be shared?",
+      "options": [
+        "No",
+        "Yes",
+        "Only on 32-bit"
+      ],
+      "answer": 1,
+      "explanation": "Avoid unintended removal."
+    },
+    {
+      "prompt": "Uninstall previous version = Yes does what?",
+      "options": [
+        "Disables the new app",
+        "Removes superseded app when present before installing new",
+        "Always rolls back"
+      ],
+      "answer": 1,
+      "explanation": "This is remove-first behavior."
+    },
+    {
+      "prompt": "Which suite is strongest?",
+      "options": [
+        "Fresh only",
+        "Existing old, already new, absent old, failed transition and reboot",
+        "One successful install code"
+      ],
+      "answer": 1,
+      "explanation": "Cover transition paths."
+    }
+  ]
+}

@@ -1,0 +1,362 @@
+{
+  "number": 22,
+  "title": "MSI, EXE, MSIX, CAB and MSU",
+  "summary": "Select an appropriate installation or servicing engine for five different package types.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Windows Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/command-line-options",
+      "note": "MSI install, uninstall and verbose log arguments"
+    },
+    {
+      "title": "Standard Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/standard-installer-command-line-options",
+      "note": "Quiet and restart options"
+    },
+    {
+      "title": "What is MSIX?",
+      "url": "https://learn.microsoft.com/en-us/windows/msix/overview",
+      "note": "Package identity and managed installation"
+    },
+    {
+      "title": "DISM package servicing options",
+      "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/dism-operating-system-package-servicing-command-line-options?view=windows-11",
+      "note": "Servicing .cab and .msu files"
+    },
+    {
+      "title": "Deploy Windows update packages in Intune",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/deploy-win32-update-package",
+      "note": "Win32 packaging of update content"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Windows Installer versus executable setup",
+      "goal": "Recognize MSI as structured media and EXE as a program.",
+      "teaching": [
+        {
+          "heading": "MSI is an installation database",
+          "paragraphs": [
+            "An MSI contains tables describing features, files, components and properties that Windows Installer interprets. msiexec.exe is the executable installer engine. A package might also rely on external cabinets or vendor custom actions; do not discard support files. Because the engine is standardized, familiar switches apply across MSI packages, though package-specific properties still vary."
+          ]
+        },
+        {
+          "heading": "An EXE is different",
+          "paragraphs": [
+            "An executable setup can bootstrap a chain of installers, fetch prerequisites or contain its own installer system. It might wrap one or more MSIs, but Windows does not promise a universal silent argument for arbitrary EXEs. Use the vendor's documented silent setup syntax. Bypassing a bootstrapper can skip prerequisites and support logic."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Windows Installer versus executable setup — mental model",
+        "items": [
+          {
+            "label": "MSI",
+            "detail": "Structured Windows Installer database"
+          },
+          {
+            "label": "msiexec",
+            "detail": "Standard engine"
+          },
+          {
+            "label": "EXE",
+            "detail": "Vendor-defined bootstrapper"
+          },
+          {
+            "label": "Switches",
+            "detail": "MSI standard versus EXE vendor-specific"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect fixture names and extensions without running media.",
+        "steps": [
+          {
+            "command": "(Get-Item 'C:\\Lab\\Viewer.msi').Extension",
+            "output": ".msi",
+            "instruction": "Identify file extension.",
+            "explanation": "This suggests Windows Installer media."
+          },
+          {
+            "command": "(Get-Item 'C:\\Lab\\ViewerSetup.exe').Extension",
+            "output": ".exe",
+            "instruction": "Identify executable.",
+            "explanation": "An EXE's arguments are vendor-specific."
+          }
+        ],
+        "challenge": {
+          "prompt": "Display the MSI install command string with /qn and /norestart, without executing it.",
+          "command": "Write-Output 'msiexec.exe /i Viewer.msi /qn /norestart'",
+          "output": "msiexec.exe /i Viewer.msi /qn /norestart",
+          "hint": "Use Write-Output with a quoted command string.",
+          "explanation": "Constructing a command is not executing it."
+        },
+        "realPractice": "Compare the file formats of two already downloaded trusted installers on a VM; obtain official vendor installation instructions before execution."
+      },
+      "questions": [
+        {
+          "prompt": "Who interprets .msi media?",
+          "options": [
+            "msiexec.exe",
+            "DISM exclusively",
+            "PowerShell parser"
+          ],
+          "answer": 0,
+          "explanation": "Windows Installer owns the format."
+        },
+        {
+          "prompt": "What is a safe EXE switch strategy?",
+          "options": [
+            "Always use /qn",
+            "Use vendor documentation",
+            "Guess /s and deploy broadly"
+          ],
+          "answer": 1,
+          "explanation": "EXE arguments are not standardized."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "MSIX and app identity",
+      "goal": "Distinguish package-managed applications from classic installers.",
+      "teaching": [
+        {
+          "heading": "Identity is central",
+          "paragraphs": [
+            "MSIX has an explicit package identity including its name, publisher, version and architecture. Windows can manage package installation and removal according to package rules. The installed state may be associated with a user, so seeing a package for one user does not prove another user has it. Package-managed does not mean all Windows applications are compatible with MSIX."
+          ]
+        },
+        {
+          "heading": "Provisioning and registration",
+          "paragraphs": [
+            "Provisioning a package for users and registering it for a particular user are different administrative operations. Appx/MSIX inventory tools report package objects; a classic MSI uninstall-key query by itself is not a comprehensive MSIX inventory. In this exercise we read packages without changing them."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "MSIX and app identity — mental model",
+        "items": [
+          {
+            "label": "Manifest",
+            "detail": "Identity + version"
+          },
+          {
+            "label": "Package manager",
+            "detail": "Installs and registers"
+          },
+          {
+            "label": "User scope",
+            "detail": "Registration per user"
+          },
+          {
+            "label": "Evidence",
+            "detail": "Package object"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect a synthetic MSIX registration, not a real published app.",
+        "steps": [
+          {
+            "command": "Get-AppxPackage -Name 'Contoso.Viewer' | Select-Object Name,Version",
+            "output": "Name           Version\n----           -------\nContoso.Viewer 2.4.0.0",
+            "instruction": "Query for the current identity's package.",
+            "explanation": "The current user has the package registration."
+          },
+          {
+            "command": "Get-AppxPackage -Name 'Contoso.Viewer' | Select-Object Architecture",
+            "output": "Architecture\n------------\nX64",
+            "instruction": "Read architecture.",
+            "explanation": "Architecture is part of installed package information."
+          }
+        ],
+        "challenge": {
+          "prompt": "Query the full package name using Select-Object PackageFullName.",
+          "command": "Get-AppxPackage -Name 'Contoso.Viewer' | Select-Object PackageFullName",
+          "output": "PackageFullName\n---------------\nContoso.Viewer_2.4.0.0_x64__examplelabid",
+          "hint": "Use the same package query but select PackageFullName.",
+          "explanation": "Full package name differentiates version and architecture."
+        },
+        "realPractice": "From your VM's ordinary user session, run Get-AppxPackage | Select-Object -First 5 Name,Version. Do not remove packages."
+      },
+      "questions": [
+        {
+          "prompt": "Does registration for your user prove registration for every user?",
+          "options": [
+            "Yes",
+            "No",
+            "Only on ARM"
+          ],
+          "answer": 1,
+          "explanation": "MSIX registration scope must be checked."
+        },
+        {
+          "prompt": "Which is an MSIX identity component?",
+          "options": [
+            "Screen resolution",
+            "Publisher",
+            "Download directory"
+          ],
+          "answer": 1,
+          "explanation": "Publisher is part of identity."
+        }
+      ],
+      "sourceIndexes": [
+        2
+      ]
+    },
+    {
+      "title": "Windows servicing packages",
+      "goal": "Understand why OS updates use servicing engines rather than ordinary app setup.",
+      "teaching": [
+        {
+          "heading": "CAB and MSU",
+          "paragraphs": [
+            "A CAB is a cabinet archive; not every CAB is a serviceable Windows OS package. An MSU is a Windows Update standalone package containing update metadata and payload. Windows servicing tracks OS package identities, applicability and supersedence. Do not substitute msiexec for a servicing package simply because Intune distributes it."
+          ]
+        },
+        {
+          "heading": "DISM and WUSA",
+          "paragraphs": [
+            "DISM can service supported online or mounted offline Windows images. WUSA handles Windows Update standalone packages; update applicability, prerequisites, supported uninstall behavior and restart needs depend on the particular KB and Windows release. Consult the official KB before choosing the deployment method. A Win32 container can deliver an MSU, but Windows servicing still performs the actual installation."
+          ]
+        },
+        {
+          "heading": "Read first",
+          "paragraphs": [
+            "DISM /Online /Get-Packages is a read-only inventory operation against the running OS, ordinarily run elevated. A package's Installed state and a relevant build or documented KB check are preferable to checking whether a downloaded MSU exists."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Windows servicing packages — mental model",
+        "items": [
+          {
+            "label": "MSU",
+            "detail": "Update package"
+          },
+          {
+            "label": "Servicing engine",
+            "detail": "WUSA or supported DISM method"
+          },
+          {
+            "label": "Applicability",
+            "detail": "OS build and architecture"
+          },
+          {
+            "label": "Evidence",
+            "detail": "Package state and build"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read synthetic OS package state; no update is installed or removed.",
+        "steps": [
+          {
+            "command": "DISM.exe /Online /Get-Packages",
+            "output": "Package Identity : Package_for_RollupFix~31bf3856ad364e35~amd64~~26100.1000.1.0\nState : Installed\nRelease Type : Security Update",
+            "instruction": "List online packages.",
+            "explanation": "This reports installed servicing identities, not MSI products."
+          },
+          {
+            "command": "Test-Path 'C:\\Lab\\ExampleUpdate.msu'",
+            "output": "True",
+            "instruction": "Check source media exists.",
+            "explanation": "Presence says nothing about update installation."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check the extension of the update payload using Get-Item.",
+          "command": "(Get-Item 'C:\\Lab\\ExampleUpdate.msu').Extension",
+          "output": ".msu",
+          "hint": "Access the Extension property.",
+          "explanation": "The extension identifies standalone update media."
+        },
+        "realPractice": "On a personal disposable Windows VM, use elevated DISM /Online /Get-Packages to inspect existing servicing packages. Do not add/remove updates."
+      },
+      "questions": [
+        {
+          "prompt": "Can any CAB be installed using DISM Add-Package?",
+          "options": [
+            "Yes",
+            "No, it must contain an applicable servicing package",
+            "Only if renamed .msi"
+          ],
+          "answer": 1,
+          "explanation": "CAB is a generic container."
+        },
+        {
+          "prompt": "Where should KB-specific applicability and restart details come from?",
+          "options": [
+            "The exact Microsoft KB",
+            "A guessed switch",
+            "The MSU size"
+          ],
+          "answer": 0,
+          "explanation": "Official release guidance defines the requirements."
+        }
+      ],
+      "sourceIndexes": [
+        3,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A vendor setup EXE needs silent mode. What first?",
+      "options": [
+        "Read vendor docs",
+        "Rename to MSI",
+        "Use /qn blindly"
+      ],
+      "answer": 0,
+      "explanation": "An EXE owns its command line."
+    },
+    {
+      "prompt": "Which tool is appropriate for MSI /i?",
+      "options": [
+        "WUSA",
+        "msiexec.exe",
+        "DISM"
+      ],
+      "answer": 1,
+      "explanation": "MSI and OS servicing are different."
+    },
+    {
+      "prompt": "What does MSIX inventory report?",
+      "options": [
+        "Only conventional uninstall keys",
+        "Package identity and registration information",
+        "Only MSI GUIDs"
+      ],
+      "answer": 1,
+      "explanation": "Use appropriate inventory evidence."
+    },
+    {
+      "prompt": "A downloaded MSU exists but servicing reports no installed package. Is it installed?",
+      "options": [
+        "Yes",
+        "Always pending",
+        "Not established"
+      ],
+      "answer": 2,
+      "explanation": "Source media and installed status are distinct."
+    },
+    {
+      "prompt": "Does .intunewin replace the underlying install engine?",
+      "options": [
+        "No",
+        "Yes",
+        "Only for CAB"
+      ],
+      "answer": 0,
+      "explanation": "Intune packages delivery content; underlying engines still act."
+    }
+  ]
+}

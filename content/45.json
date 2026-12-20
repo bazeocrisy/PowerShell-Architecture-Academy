@@ -1,0 +1,344 @@
+{
+  "number": 45,
+  "title": "Intune Remediations",
+  "summary": "Design recurring detection and corrective scripts without changing unrelated state.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Deploy Remediations",
+      "url": "https://learn.microsoft.com/en-us/intune/device-management/tools/deploy-remediations",
+      "note": "Detection exit-code contract, licensing, context and schedules."
+    },
+    {
+      "title": "Understand the Intune management extension",
+      "url": "https://learn.microsoft.com/en-us/intune/intune-service/apps/intune-management-extension",
+      "note": "Agent prerequisites, service, check-ins, logs."
+    }
+  ],
+  "sections": [
+    {
+      "title": "The detect–repair contract",
+      "goal": "Identify drift and distinguish the Remediations exit code from app detection.",
+      "teaching": [
+        {
+          "heading": "Two scripts, one issue",
+          "paragraphs": [
+            "Remediations (formerly Proactive Remediations) pair a detection script with an optional corrective script. Detection measures a specific undesirable state; exit 1 triggers the configured remediation. Exit 0 represents no issue in the conventional design. Other codes do not launch remediation. This is not Win32 detection, which uses STDOUT plus exit 0 to indicate that a product is present.",
+            "Choose a small condition with a well-defined safe correction. For instance, a personal training configuration requires a folder under a dedicated lab workspace, not an arbitrary production Windows directory. If the detection identifies a missing folder, the remediation creates only that folder. Subsequent checks confirm the desired state. Do not use remediation as a general replacement for app packaging or OS update policy."
+          ]
+        },
+        {
+          "heading": "Declare success and uncertainty",
+          "paragraphs": [
+            "Both detection and remediation should emit concise relevant diagnostics, not secrets. Microsoft’s script package output has a 2,048-character limit; use a separate local log if authorized and necessary. If the query errors, distinguish uncertainty from a confirmed issue. Build a conservative error branch returning a distinct exit code rather than initiating a risky correction.",
+            "Use an explicit result contract: if (Test-Path -LiteralPath 'C:\\Lab\\TrainingMarker' -PathType Container -ErrorAction Stop) { Write-Output 'Healthy'; exit 0 } else { Write-Output 'Issue found'; exit 1 }. Surround the query with try/catch; for an access or query failure, emit a diagnostic and return a non-triggering code (for example exit 2), then review report and logs. A non-triggering result need not mean healthy."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Remediation states",
+        "items": [
+          {
+            "label": "Exit 0",
+            "detail": "Healthy; no repair"
+          },
+          {
+            "label": "Exit 1",
+            "detail": "Issue confirmed; repair runs"
+          },
+          {
+            "label": "Other exit code",
+            "detail": "Repair not triggered"
+          },
+          {
+            "label": "Next detection",
+            "detail": "Reevaluate evidence"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Detect whether a synthetic lab workspace is present.",
+        "steps": [
+          {
+            "command": "Test-Path 'C:\\Lab\\TrainingMarker'",
+            "output": "False",
+            "instruction": "Query the sample target.",
+            "explanation": "The fixture has the intended folder missing."
+          },
+          {
+            "command": "if (Test-Path 'C:\\Lab\\TrainingMarker') { 'Healthy' } else { 'Issue found' }",
+            "output": "Issue found",
+            "instruction": "Choose a diagnostic branch.",
+            "explanation": "In an actual detection script, add exit 0 for healthy and exit 1 for confirmed issue."
+          }
+        ],
+        "challenge": {
+          "prompt": "In this missing-folder fixture, return both explanatory text and the exit code that actually requests repair. Use Write-Output 'Issue found' followed by exit 1 separated with a semicolon.",
+          "command": "Write-Output 'Issue found'; exit 1",
+          "output": "STDOUT: Issue found\nExit code: 1\n[Simulated remediation trigger]",
+          "hint": "The output describes the state. Exit 1 triggers the configured correction.",
+          "explanation": "A meaningful output accompanies the exit-1 signal, and the simulator does not modify the machine."
+        },
+        "realPractice": "Make an isolated test directory under TEMP and use Test-Path. Save a detection script but run exit-code tests only in a child process."
+      },
+      "questions": [
+        {
+          "prompt": "What detection exit code triggers Remediation?",
+          "options": [
+            "1",
+            "3010",
+            "0"
+          ],
+          "answer": 0,
+          "explanation": "Remediations reserve exit 1 for confirmed issue."
+        },
+        {
+          "prompt": "Does a Win32 detection script use the same convention?",
+          "options": [
+            "Yes",
+            "No",
+            "Only for MSI"
+          ],
+          "answer": 1,
+          "explanation": "Win32 detection looks for successful exit with positive STDOUT."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Idempotent remediation",
+      "goal": "Correct only the specifically detected problem and verify it.",
+      "teaching": [
+        {
+          "heading": "One safe correction",
+          "paragraphs": [
+            "Idempotency means repeatedly applying the operation leaves the same desired state without accumulating unwanted changes. If a lab folder exists, no action is needed. If absent, a script creates it once. An actual enterprise correction may require handling race conditions, ACLs and user context; only modify resources owned by the approved change. Avoid broad recursive commands, security policy changes, credential handling and reboot operations.",
+            "A writing script should explicitly check the intended target and use -ErrorAction Stop to capture actionable exceptions. New-Item -ItemType Directory -Path $target -Force is suitable for a dedicated approved lab path; -Force does not grant permission. Assign the result to $null if you do not want the directory object in output. Verify Test-Path afterward and record a meaningful result."
+          ]
+        },
+        {
+          "heading": "Testing repeated execution",
+          "paragraphs": [
+            "A successful command does not automatically prove the desired state. Test missing state, healthy state, permission denied, and two consecutive runs. In the fixture all modifications are simulated only: the course does not touch your machine. In a personal disposable VM, restrict changes to a lab path you own."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Repair loop",
+        "items": [
+          {
+            "label": "Measure",
+            "detail": "Folder absent"
+          },
+          {
+            "label": "Act",
+            "detail": "Create approved lab folder"
+          },
+          {
+            "label": "Verify",
+            "detail": "Folder exists"
+          },
+          {
+            "label": "Repeat",
+            "detail": "No duplicate effects"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Practice simulated creation of a dedicated folder.",
+        "steps": [
+          {
+            "command": "New-Item -Path 'C:\\Lab\\TrainingMarker' -ItemType Directory -WhatIf",
+            "output": "What if: Performing the operation \"Create Directory\" on target \"Destination: C:\\Lab\\TrainingMarker\".",
+            "instruction": "Preview the action without creating the folder.",
+            "explanation": "WhatIf reports the requested change without applying it."
+          },
+          {
+            "command": "New-Item -Path 'C:\\Lab\\TrainingMarker' -ItemType Directory -Force",
+            "output": "Directory: C:\\Lab\nMode  Name\n----  ----\nd---- TrainingMarker",
+            "instruction": "In the simulation only, apply the proposed correction.",
+            "explanation": "The simulated folder now exists."
+          }
+        ],
+        "challenge": {
+          "prompt": "Verify the simulated folder exists as a directory.",
+          "command": "Test-Path 'C:\\Lab\\TrainingMarker' -PathType Container",
+          "output": "True",
+          "hint": "Use -PathType Container.",
+          "explanation": "Verification checks the desired state."
+        },
+        "realPractice": "Use a newly created folder under your own TEMP in a disposable VM. Test -WhatIf before creation and rerun the same safe correction."
+      },
+      "questions": [
+        {
+          "prompt": "What makes a repair idempotent?",
+          "options": [
+            "It deletes everything first",
+            "It is safe to repeat and converges on the same desired state",
+            "It creates an additional folder on every run"
+          ],
+          "answer": 1,
+          "explanation": "Repeatability is central to predictable repair."
+        },
+        {
+          "prompt": "What should happen after remediation?",
+          "options": [
+            "Delete the evidence",
+            "Verify the target state",
+            "Assume the process succeeded"
+          ],
+          "answer": 1,
+          "explanation": "Post-action verification proves the outcome."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Scheduling, reporting and pilot scopes",
+      "goal": "Plan recurrent execution and evidence without broad assignments.",
+      "teaching": [
+        {
+          "heading": "Scheduling and prerequisites",
+          "paragraphs": [
+            "Remediations are an Intune feature with eligibility prerequisites and licensing requirements; verify current Microsoft documentation before deployment. Script packages have target groups, run context, architecture and an execution schedule. Do not assume a scheduled run starts at an exact wall-clock moment for every device: online state, policy retrieval and reporting can affect visibility. Recurrence helps address drift, not urgent patch rollout by itself.",
+            "Detection and remediation must share the relevant context and evidence. If detection reads a user registry hive but remediation changes a machine hive, the problem may recur forever. Pilot both scripts on disposable machines with representative profiles. Configure the smallest target scope, review outcomes, and pause or remove assignments via approved processes if unintended effects appear."
+          ]
+        },
+        {
+          "heading": "Report and reason",
+          "paragraphs": [
+            "Inspect HealthScripts.log locally to understand execution and compare portal detection and remediation results. A recurring report may not change immediately; client reporting cadence depends on configuration and state change. Document detected conditions, attempted fix, follow-up status and exceptions."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Operator cycle",
+        "items": [
+          {
+            "label": "Pilot",
+            "detail": "Small disposable cohort"
+          },
+          {
+            "label": "Observe",
+            "detail": "Detection and correction result"
+          },
+          {
+            "label": "Reassess",
+            "detail": "No repeated issue"
+          },
+          {
+            "label": "Expand",
+            "detail": "Only after review"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Review synthetic recurring result summaries.",
+        "steps": [
+          {
+            "command": "$runs = 'PC01 Detected','PC01 Remediated','PC01 Healthy','PC02 Error'",
+            "output": "(no output)",
+            "instruction": "Load the sample run summary.",
+            "explanation": "These machine names and results are fictional."
+          },
+          {
+            "command": "$runs | Select-String 'Error'",
+            "output": "PC02 Error",
+            "instruction": "Find the unresolved device.",
+            "explanation": "The error requires investigation; it is not confirmed drift."
+          }
+        ],
+        "challenge": {
+          "prompt": "Find evidence of a subsequent healthy result.",
+          "command": "$runs | Select-String 'Healthy'",
+          "output": "PC01 Healthy",
+          "hint": "Filter the sample events.",
+          "explanation": "The later status supports the repair’s effectiveness."
+        },
+        "realPractice": "Write a pilot plan using only fictitious device names. Include expected recurrence, error review and stop conditions; no tenant required."
+      },
+      "questions": [
+        {
+          "prompt": "Why must detection and remediation share a compatible context?",
+          "options": [
+            "To skip reporting",
+            "To increase script size",
+            "To measure and repair the same target"
+          ],
+          "answer": 2,
+          "explanation": "Mismatched identity or view can produce persistent drift."
+        },
+        {
+          "prompt": "Which log focuses on Remediation execution?",
+          "options": [
+            "setupapi.dev.log",
+            "HealthScripts.log",
+            "pagefile.sys"
+          ],
+          "answer": 1,
+          "explanation": "This log captures Remediation events."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A Remediation detects a missing approved folder, outputs Issue found, and exits 1. What is the expected configured action?",
+      "options": [
+        "Interpret the word Issue as a required string for custom Win32 detection",
+        "Launch the remediation script if one is configured",
+        "Mark a Win32 app installed"
+      ],
+      "answer": 1,
+      "explanation": "Remediation's exit-1 trigger differs from Win32 detection."
+    },
+    {
+      "prompt": "A detector cannot read an approved target because of access denial. Which design avoids a dangerous correction?",
+      "options": [
+        "Record query error, use a non-triggering exit code and investigate",
+        "Convert all exceptions to healthy without logging",
+        "Convert every exception to exit 1"
+      ],
+      "answer": 0,
+      "explanation": "Uncertainty is not confirmed drift. Non-triggering error evidence must be reviewed."
+    },
+    {
+      "prompt": "A remediation creates a folder under an approved dedicated lab path. Which repeated behavior is idempotent?",
+      "options": [
+        "Delete the parent directory and rebuild everything",
+        "Check existence and create only when missing, then verify",
+        "Append a numbered copy of the folder each run"
+      ],
+      "answer": 1,
+      "explanation": "Repeat execution converges to one expected state without growing or destructive side effects."
+    },
+    {
+      "prompt": "The portal reports repeated detection despite repair reporting success. Which first diagnostic is most useful?",
+      "options": [
+        "Review only the MSI advertising table",
+        "Check HealthScripts.log plus the target identity, registry/file view, and after-state",
+        "Treat reported repair as proof that drift is fixed"
+      ],
+      "answer": 1,
+      "explanation": "Both scripts must measure and modify the same context; verify independently."
+    },
+    {
+      "prompt": "Which pilot subset tests both safety and functionality?",
+      "options": [
+        "Only a machine matching the expected state",
+        "Healthy, missing, inaccessible, and repeated-run scenarios",
+        "Only machines with the issue plus a forced restart"
+      ],
+      "answer": 1,
+      "explanation": "Cover normal, correction, unknown and repeated execution branches."
+    }
+  ]
+}

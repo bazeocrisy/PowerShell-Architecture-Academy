@@ -1,0 +1,350 @@
+{
+  "number": 15,
+  "title": "Environment variables and portable paths",
+  "summary": "Understand process-inherited configuration, expansion and path construction.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Environment variables",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_variables",
+      "note": "Scope and environment provider."
+    },
+    {
+      "title": "Join-Path",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/join-path?view=powershell-5.1",
+      "note": "Construct provider-aware paths."
+    },
+    {
+      "title": "Known folder identifiers",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid",
+      "note": "Windows special folders and architecture distinctions."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Environment variables are contextual",
+      "goal": "Identify environment variables and their relationship to the current process.",
+      "teaching": [
+        {
+          "heading": "A small dictionary of inherited values",
+          "paragraphs": [
+            "An environment variable is a named string made available to a process. Windows creates a process environment based on the parent process and applicable configuration. Programs read variables to locate files or infer session details. In PowerShell, $env:NAME accesses a variable in the current process environment, unlike ordinary variables such as $name, which belong to PowerShell scope.",
+            "Persistent user-level and machine-level environment settings can be read with .NET Environment.GetEnvironmentVariable and a target scope. Changing a process variable does not automatically change those persistent settings, and persistent changes do not magically update already running processes. Avoid making permanent environment changes simply to troubleshoot path resolution."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "An installation script may run under a different identity from the person using the desktop. USERPROFILE, TEMP, APPDATA and PATH can differ. Read the actual execution context instead of substituting your own profile path. In a log, record only relevant, non-sensitive path variables; environment variables can contain secrets in some environments."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Environment variables are contextual",
+        "items": [
+          {
+            "label": "Machine / user settings",
+            "detail": "Persistent configuration"
+          },
+          {
+            "label": "Parent process",
+            "detail": "Provides environment to child"
+          },
+          {
+            "label": "Current process",
+            "detail": "Reads $env:NAME"
+          },
+          {
+            "label": "Script",
+            "detail": "Uses observed values"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect the environment in the lab user shell.",
+        "steps": [
+          {
+            "command": "$env:SystemRoot",
+            "output": "C:\\Windows",
+            "instruction": "Read the current Windows root.",
+            "explanation": "The value is a string from the process environment."
+          },
+          {
+            "command": "$env:USERPROFILE",
+            "output": "C:\\Users\\LabUser",
+            "instruction": "Read the current profile path.",
+            "explanation": "It belongs to the caller, not necessarily another interactive account."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the current temporary-directory variable.",
+          "command": "$env:TEMP",
+          "output": "C:\\Users\\LabUser\\AppData\\Local\\Temp",
+          "hint": "Use the env: prefix and TEMP.",
+          "explanation": "TEMP is contextual and can differ between deployment identities."
+        },
+        "realPractice": "In your personal Windows VM inspect these three paths without publishing your username or any environment secrets."
+      },
+      "questions": [
+        {
+          "prompt": "What does $env:USERPROFILE describe?",
+          "options": [
+            "The most recently logged-on user regardless of context",
+            "All user profiles",
+            "Profile path in the current process environment"
+          ],
+          "answer": 2,
+          "explanation": "It is inherited contextual data."
+        },
+        {
+          "prompt": "Does changing a process variable automatically change machine persistence?",
+          "options": [
+            "Yes",
+            "No",
+            "Only if Windows is x64"
+          ],
+          "answer": 1,
+          "explanation": "Scopes are distinct."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Build paths rather than hard-code",
+      "goal": "Combine the correct base directory and a relative child safely.",
+      "teaching": [
+        {
+          "heading": "Readable, relocatable paths",
+          "paragraphs": [
+            "Hard-coding C:\\Users\\LabUser or C:\\Windows assumes that every machine matches your test environment. A portable script uses an appropriate environment variable or known-folder API to identify its base location, then joins relative segments. Join-Path performs the joining with the relevant provider separator and handles common separator details.",
+            "Double quotes allow variable interpolation, for example \"$env:ProgramData\\Acme\". Single quotes preserve literal characters, so a string written as the literal variable reference does not expand into a path. Join-Path is often easier to read and reason about, especially when base paths contain spaces. Quoting a path when passing it to a cmdlet helps keep it one argument where needed."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "The variable choice carries intent: ProgramData is generally suitable for shared machine data, while LOCALAPPDATA describes current-user local data. Do not use Test-Path as proof that a location is writable or trusted. Existence, access rights and authenticity are separate checks. Build a log path before opening it and select a location writable by the intended identity."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Build paths rather than hard-code",
+        "items": [
+          {
+            "label": "Base",
+            "detail": "ProgramData"
+          },
+          {
+            "label": "Child",
+            "detail": "Acme\\Logs"
+          },
+          {
+            "label": "Join-Path",
+            "detail": "Correct separators"
+          },
+          {
+            "label": "Result",
+            "detail": "Candidate path; verify usage"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Construct the storage path for a fictional Acme product.",
+        "steps": [
+          {
+            "command": "Join-Path $env:ProgramData \"Acme\"",
+            "output": "C:\\ProgramData\\Acme",
+            "instruction": "Construct a shared product data location.",
+            "explanation": "The command returns text; no directory is created."
+          },
+          {
+            "command": "Join-Path $env:ProgramData \"Acme\\Logs\"",
+            "output": "C:\\ProgramData\\Acme\\Logs",
+            "instruction": "Append the relative log folder path.",
+            "explanation": "The resulting location is independent of a fixed system drive."
+          }
+        ],
+        "challenge": {
+          "prompt": "Build the full path to Acme\\Logs\\install.log as a string.",
+          "command": "Join-Path $env:ProgramData \"Acme\\Logs\\install.log\"",
+          "output": "C:\\ProgramData\\Acme\\Logs\\install.log",
+          "hint": "Pass the entire relative child path in quotes.",
+          "explanation": "The file path can later be used by a properly authorized logging function."
+        },
+        "realPractice": "Construct an example path in a personal VM; do not create directories or files under ProgramData for this activity."
+      },
+      "questions": [
+        {
+          "prompt": "What does Join-Path itself create?",
+          "options": [
+            "An installer service",
+            "A physical log file",
+            "A path string"
+          ],
+          "answer": 2,
+          "explanation": "Joining is not writing."
+        },
+        {
+          "prompt": "Which quoting style generally expands $env:ProgramData?",
+          "options": [
+            "Neither style",
+            "Single quotes",
+            "Double quotes"
+          ],
+          "answer": 2,
+          "explanation": "Double-quoted strings interpolate variables."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "PATH and command discovery",
+      "goal": "Explain how executable discovery can vary between deployments.",
+      "teaching": [
+        {
+          "heading": "Resolve deliberately",
+          "paragraphs": [
+            "PATH is a list of directories considered when discovering executable commands. The exact resolution is affected by the shell command precedence rules, current context and installed programs. PowerShell can resolve aliases, functions and cmdlets in addition to external applications. A command with a familiar name is not necessarily the executable you intended to invoke.",
+            "Use Get-Command to observe the resolved command and its Source or Path, and use -All when multiple definitions may exist. The PATH list is separated by semicolons on Windows. Splitting it helps inspection, but do not publish the full list indiscriminately, because custom paths may reveal infrastructure details. In unattended packaging, use a trusted explicit executable path when needed."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "Do not append arbitrary directories to machine PATH as a troubleshooting shortcut. Searching attacker-controlled or user-writable directories can lead to unexpected executable selection. Inspect the path of the intended binary, confirm compatibility and use trusted content. A lab script can build and display a trusted path without changing environment settings or executing it."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: PATH and command discovery",
+        "items": [
+          {
+            "label": "Input command",
+            "detail": "Name typed"
+          },
+          {
+            "label": "Discovery",
+            "detail": "Aliases / functions / cmdlets / executables"
+          },
+          {
+            "label": "Get-Command",
+            "detail": "Resolved source"
+          },
+          {
+            "label": "Decision",
+            "detail": "Prefer trusted explicit path when needed"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect command resolution and PATH in the fictional shell.",
+        "steps": [
+          {
+            "command": "Get-Command powershell.exe | Select-Object Name, Source",
+            "output": "Name           Source\n----           ------\npowershell.exe C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "instruction": "Observe the resolved executable.",
+            "explanation": "Source identifies the application path in this fixture."
+          },
+          {
+            "command": "$env:Path -split \";\" | Select-Object -First 2",
+            "output": "C:\\Windows\\System32\nC:\\Windows",
+            "instruction": "Inspect two path segments.",
+            "explanation": "The split operation yields separate strings without changing PATH."
+          }
+        ],
+        "challenge": {
+          "prompt": "Inspect the Source of cmd.exe using Get-Command and Select-Object.",
+          "command": "Get-Command cmd.exe | Select-Object Source",
+          "output": "Source\n------\nC:\\Windows\\System32\\cmd.exe",
+          "hint": "Replace powershell.exe with cmd.exe and select Source.",
+          "explanation": "This reads discovery evidence, not the application output."
+        },
+        "realPractice": "Use Get-Command on a known executable in a personal VM and compare its source to the expected trusted directory."
+      },
+      "questions": [
+        {
+          "prompt": "What is Get-Command useful for?",
+          "options": [
+            "Silently installing packages",
+            "Granting SYSTEM rights",
+            "Inspecting how a command resolves"
+          ],
+          "answer": 2,
+          "explanation": "It reveals discovery metadata."
+        },
+        {
+          "prompt": "Should a script blindly trust any same-named executable on PATH?",
+          "options": [
+            "Only if the command returns a string",
+            "Yes",
+            "No"
+          ],
+          "answer": 2,
+          "explanation": "Verify the intended source."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which command reads the current Windows root?",
+      "options": [
+        "Get-Process",
+        "Get-Service SystemRoot",
+        "$env:SystemRoot"
+      ],
+      "answer": 2,
+      "explanation": "The Env provider exposes contextual strings."
+    },
+    {
+      "prompt": "If a script runs under SYSTEM, should USERPROFILE be assumed to point to the desktop user?",
+      "options": [
+        "No",
+        "Yes",
+        "Only when using Join-Path"
+      ],
+      "answer": 0,
+      "explanation": "The execution environment belongs to the script identity."
+    },
+    {
+      "prompt": "Which builds a portable ProgramData child path?",
+      "options": [
+        "Stop-Process",
+        "Join-Path $env:ProgramData \"Acme\"",
+        "A hard-coded user desktop path"
+      ],
+      "answer": 1,
+      "explanation": "Use the context-specific base and child path."
+    },
+    {
+      "prompt": "Why is the source of an executable important?",
+      "options": [
+        "Source proves an app is patched",
+        "Names can resolve differently across contexts",
+        "Executable source changes OS edition"
+      ],
+      "answer": 1,
+      "explanation": "Resolve the intended binary before running it."
+    },
+    {
+      "prompt": "Does a True existence test prove write access?",
+      "options": [
+        "Yes",
+        "Only if the directory name is Logs",
+        "No"
+      ],
+      "answer": 2,
+      "explanation": "Access is a separate security decision."
+    }
+  ]
+}

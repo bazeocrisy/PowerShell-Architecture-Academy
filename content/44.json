@@ -1,0 +1,343 @@
+{
+  "number": 44,
+  "title": "Win32 detection scripts",
+  "summary": "Prove installed state with correct output, exit code and evidence.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Add, assign and monitor Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Requirements, detection, command lines, intent and return codes."
+    },
+    {
+      "title": "Troubleshoot Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/troubleshoot-win32",
+      "note": "Client and service evidence; log purposes."
+    }
+  ],
+  "sections": [
+    {
+      "title": "The three-channel detection contract",
+      "goal": "Predict how Intune interprets exit code, STDOUT and STDERR.",
+      "teaching": [
+        {
+          "heading": "Presence is evidence",
+          "paragraphs": [
+            "Intune Win32 detection is the post-install contract: check for the intended product and, where necessary, its required version. A custom detection script must return exit code 0, have data on standard output (STDOUT), and have no standard error (STDERR) data to be considered installed. It does not look for a particular success string. If exit code 0 is accompanied by empty STDOUT, the app is not detected. A nonzero exit code or data on STDERR also means not detected.",
+            "The safest structure emits output only in the positive branch and then exits 0. A negative branch emits no output and exits nonzero or returns 0 without output; choose a consistent convention and document it. Suppress unintended command outputs with assignment or Out-Null. Avoid Write-Error in a normal negative branch; log unexpected errors outside STDOUT if needed."
+          ]
+        },
+        {
+          "heading": "Do not confuse Remediations",
+          "paragraphs": [
+            "The Win32 app contract is different from Remediation detection, where exit 1 requests a fix. It is also different from custom requirement scripts, which use a configured operator to compare output. Know which interface you are writing for before choosing an exit convention."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Detection truth table",
+        "items": [
+          {
+            "label": "0 + output, no error",
+            "detail": "Installed"
+          },
+          {
+            "label": "0 + empty output",
+            "detail": "Not detected"
+          },
+          {
+            "label": "Nonzero",
+            "detail": "Not detected"
+          },
+          {
+            "label": "Any STDERR",
+            "detail": "Not detected"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "An application fixture contains a version marker. Work through stream behavior.",
+        "steps": [
+          {
+            "command": "Test-Path 'C:\\Program Files\\LabVendor\\LabApp.exe'",
+            "output": "True",
+            "instruction": "Check the sample executable path.",
+            "explanation": "Boolean existence establishes the file is present, but does not prove its version."
+          },
+          {
+            "command": "Write-Output 'Installed'",
+            "output": "Installed",
+            "instruction": "Produce the intended positive STDOUT.",
+            "explanation": "The output only means installed if the script independently checked the evidence and exits zero."
+          }
+        ],
+        "challenge": {
+          "prompt": "Emit a single positive detection string using Write-Output.",
+          "command": "Write-Output 'Detected'",
+          "output": "Detected",
+          "hint": "Quote the success message.",
+          "explanation": "This is one half of the positive detection contract; zero exit and clean STDERR are also required."
+        },
+        "realPractice": "Run read-only Test-Path and Write-Output in a personal prompt. For exit-code experiments use a disposable child PowerShell process, not your active terminal."
+      },
+      "questions": [
+        {
+          "prompt": "Exit 0 and no STDOUT means what for a Win32 custom detection script?",
+          "options": [
+            "Not detected",
+            "Installed",
+            "Reboot pending"
+          ],
+          "answer": 0,
+          "explanation": "Positive detection requires STDOUT data, too."
+        },
+        {
+          "prompt": "Exit 0, output and STDERR data means what?",
+          "options": [
+            "Not detected",
+            "Ignore stderr",
+            "Installed"
+          ],
+          "answer": 0,
+          "explanation": "Any STDERR output invalidates a positive detection result."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Check evidence and version",
+      "goal": "Write detection logic that does not confuse stale artifacts with a healthy installation.",
+      "teaching": [
+        {
+          "heading": "Evidence selection",
+          "paragraphs": [
+            "Registry uninstall entries are useful for installed product name and version, but package upgrades or uninstall failures can leave stale records. A file may exist without a valid product, especially if copied manually. Choose evidence based on the vendor’s installation behavior, then test clean, old, current, newer and partially uninstalled states. MSI product code is strong evidence for an MSI-managed product; verify whether code changes during upgrades.",
+            "Example logic uses a known executable path, checks that it exists, and compares a vendor-verified version source to a minimum. [version] casts dotted numeric values so 2.10 compares greater than 2.9. Some file version strings include text, so first confirm the format or construct from numeric version components. Avoid brittle conversions that turn invalid data into false positive."
+          ]
+        },
+        {
+          "heading": "Script sketch",
+          "paragraphs": [
+            "A simplified example: if (Test-Path -LiteralPath $exe -PathType Leaf) { $v = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion; if ([version]$v -ge [version]'2.4.0') { Write-Output \"Detected\"; exit 0 } }; exit 1. Initialize $exe using a verified path; wrap version parsing in try/catch for production quality. Check both host registry view and intended user/system context when using registry evidence."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Evidence reasoning",
+        "items": [
+          {
+            "label": "Absent file",
+            "detail": "Not detected"
+          },
+          {
+            "label": "Old version",
+            "detail": "Not detected"
+          },
+          {
+            "label": "Current or later",
+            "detail": "Positive if vendor policy allows later"
+          },
+          {
+            "label": "Invalid evidence",
+            "detail": "Fail closed"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Compare sample versions of a fictional app.",
+        "steps": [
+          {
+            "command": "[version]'2.10.0' -ge [version]'2.9.0'",
+            "output": "True",
+            "instruction": "Compare numeric version components.",
+            "explanation": "String ordering is not appropriate for this dotted version."
+          },
+          {
+            "command": "[version]'2.3.9' -ge [version]'2.4.0'",
+            "output": "False",
+            "instruction": "Check an old version.",
+            "explanation": "This version should not pass the minimum rule."
+          }
+        ],
+        "challenge": {
+          "prompt": "Evaluate installed 2.4.0 against required minimum version 2.4.0.",
+          "command": "[version]'2.4.0' -ge [version]'2.4.0'",
+          "output": "True",
+          "hint": "Use the version casts and inclusive operator.",
+          "explanation": "Exact required version passes."
+        },
+        "realPractice": "Read the version properties of a known harmless executable on a personal machine and compare using the correct vendor numeric format. Do not alter it."
+      },
+      "questions": [
+        {
+          "prompt": "Why cast dotted numeric versions to [version]?",
+          "options": [
+            "For numeric component comparison",
+            "To install newer apps",
+            "To add registry permissions"
+          ],
+          "answer": 0,
+          "explanation": "2.10 must compare as greater than 2.9."
+        },
+        {
+          "prompt": "What should you validate if a stale uninstall entry remains?",
+          "options": [
+            "Nothing",
+            "Only the icon",
+            "An app-specific second signal if required"
+          ],
+          "answer": 2,
+          "explanation": "Detection should match actual intended presence, not stale artifacts."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Context, architecture and testing",
+      "goal": "Interpret mismatched registry views and prove both negative and positive cases.",
+      "teaching": [
+        {
+          "heading": "Registry view",
+          "paragraphs": [
+            "A script running in a 32-bit PowerShell host on 64-bit Windows can see a redirected registry view. Detecting an x64-installed application from that view may fail even after successful installation. Intune lets you configure custom detection script architecture. Use the appropriate host and explicit registry view when required; for per-user evidence, match the actual detection context and profile. Never use Win32_Product as a casual inventory query because MSI consistency checks may have undesirable side effects.",
+            "The fixture represents an x64 product with its uninstall key in the native registry view. Compare [Environment]::Is64BitProcess and the expected path. If detection says absent while the app launches, validate the path, product code, version conversion and output streams rather than reinstalling blindly."
+          ]
+        },
+        {
+          "heading": "Confirm with negative tests",
+          "paragraphs": [
+            "A false positive means installation is skipped; a false negative can cause repeated installation attempts on required assignments and confusing status. Run the same script against clean, old-version, current-version, newer-version and uninstalled states. Track what it emits, which code it returns and whether errors occur."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Fault isolation",
+        "items": [
+          {
+            "label": "Host",
+            "detail": "x86 versus x64"
+          },
+          {
+            "label": "Path",
+            "detail": "Uninstall key or installed executable"
+          },
+          {
+            "label": "Output",
+            "detail": "Positive branch only"
+          },
+          {
+            "label": "Exit",
+            "detail": "Contract matches detection"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect a synthetic x64 host and known native key.",
+        "steps": [
+          {
+            "command": "[Environment]::Is64BitProcess",
+            "output": "True",
+            "instruction": "Check the current host.",
+            "explanation": "The fixture uses native 64-bit PowerShell."
+          },
+          {
+            "command": "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\LabApp' | Select-Object DisplayVersion",
+            "output": "DisplayVersion\n--------------\n2.4.0",
+            "instruction": "Read the sample product version.",
+            "explanation": "The native registry view exposes the fictional app entry."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check if the native sample uninstall key exists.",
+          "command": "Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\LabApp'",
+          "output": "True",
+          "hint": "Use Test-Path with the exact registry provider path.",
+          "explanation": "This confirms the synthetic key exists, not product health by itself."
+        },
+        "realPractice": "Read known uninstall inventory keys on a personal VM. Document host bitness; do not query Win32_Product or change any registry values."
+      },
+      "questions": [
+        {
+          "prompt": "What is a common cause of installation success followed by detection failure?",
+          "options": [
+            "A large monitor",
+            "Wrong registry view",
+            "An app icon"
+          ],
+          "answer": 1,
+          "explanation": "Host architecture determines the default registry view."
+        },
+        {
+          "prompt": "What does a false-positive detection do?",
+          "options": [
+            "Always restarts Windows",
+            "May skip a needed install",
+            "Always deletes the app"
+          ],
+          "answer": 1,
+          "explanation": "Intune believes the app is already installed."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A Win32 detector writes Installed, returns exit 0 and sends no STDERR. What does that establish to Intune?",
+      "options": [
+        "Remediation requested",
+        "Detection script failure",
+        "Detected"
+      ],
+      "answer": 2,
+      "explanation": "Nonempty STDOUT plus exit zero and no STDERR satisfies the contract."
+    },
+    {
+      "prompt": "A detector reports exit 0 and STDOUT 'Version missing'. The app is absent. What is wrong?",
+      "options": [
+        "Use exit 3010 for missing products",
+        "The negative branch emits nonempty success output, causing false-positive detection",
+        "The exact string should be 'Detected' instead"
+      ],
+      "answer": 1,
+      "explanation": "Intune does not interpret the exact success text; emit output only on a positive match."
+    },
+    {
+      "prompt": "A required app is version 2.9.0 or later. The installed version is 2.10.0. Which expression correctly passes?",
+      "options": [
+        "'2.10.0' -ge '2.9.0' using plain strings",
+        "[version]'2.10.0' -lt [version]'2.9.0'",
+        "[version]'2.10.0' -ge [version]'2.9.0'"
+      ],
+      "answer": 2,
+      "explanation": "Version casting compares each numeric part; a plain string comparison can misorder 10 and 9."
+    },
+    {
+      "prompt": "A detector reports an app as present on a clean VM. What does that test reveal?",
+      "options": [
+        "A false positive that may cause Intune to skip a required installation",
+        "A reboot pending condition",
+        "A false negative that may cause repeat installs"
+      ],
+      "answer": 0,
+      "explanation": "A clean machine must not satisfy detection for an absent app."
+    },
+    {
+      "prompt": "The installer returns 0 but detection cannot find an x64 uninstall key. What should be verified before reinstallation?",
+      "options": [
+        "Detection process bitness, registry view and actual version evidence",
+        "Only MSI logging switches",
+        "Only package content size"
+      ],
+      "answer": 0,
+      "explanation": "Wrong architecture or evidence can cause a false negative even when the install itself succeeded."
+    }
+  ]
+}

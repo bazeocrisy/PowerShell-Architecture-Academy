@@ -1,0 +1,365 @@
+{
+  "number": 25,
+  "title": "Find installed applications in the registry",
+  "summary": "Inventory machine and user uninstall registrations across process architecture.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Uninstall registry properties",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/uninstall-registry-key",
+      "note": "Registration entries for MSI apps"
+    },
+    {
+      "title": "Get-ItemProperty",
+      "url": "https://learn.microsoft.com/powershell/module/microsoft.powershell.management/get-itemproperty?view=powershell-7.3",
+      "note": "Read registry values"
+    },
+    {
+      "title": "Registry redirector",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/winprog64/registry-redirector",
+      "note": "32 and 64 bit registry views"
+    },
+    {
+      "title": "Add and assign Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Installation intent, return codes, detection and dependencies"
+    },
+    {
+      "title": "Windows Installer reconfigured all installed applications",
+      "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/admin-development/windows-installer-reconfigured-all-applications",
+      "note": "Microsoft troubleshooting reference on Win32_Product enumeration and consistency checks."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Uninstall registration",
+      "goal": "Locate installed app metadata and distinguish entry from runtime state.",
+      "teaching": [
+        {
+          "heading": "The inventory surface",
+          "paragraphs": [
+            "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall contains machine-scope registration entries. Get-ItemProperty reads properties such as DisplayName, DisplayVersion, Publisher and UninstallString. Some applications have missing values or hidden entries, and not all app types register here. Do not assume an entry proves a working program or that absence proves no app exists."
+          ]
+        },
+        {
+          "heading": "Avoid self-healing inventory",
+          "paragraphs": [
+            "The Win32_Product WMI class may cause Windows Installer consistency checks and is not a good broad inventory method. Prefer read-only registry and supported app-specific inventory methods, considering MSI, MSIX and manually installed applications separately. Read registry properties without running their contents."
+          ]
+        },
+        {
+          "heading": "Interpreting incomplete records",
+          "paragraphs": [
+            "An application might have a registry entry without an installation location, or its DisplayVersion might describe a bundle rather than the individual binary. Combine registration evidence with known file version or vendor-specific checks for a reliable deployment rule."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Uninstall registration — mental model",
+        "items": [
+          {
+            "label": "Registry key",
+            "detail": "Uninstall parent"
+          },
+          {
+            "label": "Subkeys",
+            "detail": "Individual registrations"
+          },
+          {
+            "label": "Properties",
+            "detail": "Display name, version, publisher"
+          },
+          {
+            "label": "Evidence limit",
+            "detail": "Registration only"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Query synthetic machine uninstall entries.",
+        "steps": [
+          {
+            "command": "Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Select-Object DisplayName,DisplayVersion",
+            "output": "DisplayName    DisplayVersion\n-----------    --------------\nContoso Viewer 2.4.0\nExample Editor 5.1.0",
+            "instruction": "List display metadata.",
+            "explanation": "The wildcard enumerates keys beneath the parent."
+          },
+          {
+            "command": "Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Where-Object DisplayName -eq 'Contoso Viewer' | Select-Object DisplayName,Publisher",
+            "output": "DisplayName    Publisher\n-----------    ---------\nContoso Viewer Contoso Lab",
+            "instruction": "Filter exact display name.",
+            "explanation": "Publisher helps differentiate similarly named apps."
+          }
+        ],
+        "challenge": {
+          "prompt": "Filter the same machine entries for Contoso Viewer and select DisplayVersion.",
+          "command": "Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Where-Object DisplayName -eq 'Contoso Viewer' | Select-Object DisplayVersion",
+          "output": "DisplayVersion\n--------------\n2.4.0",
+          "hint": "Use the previous filter, change the selected property.",
+          "explanation": "Version is read without altering registry."
+        },
+        "realPractice": "Query a few machine uninstall keys read-only on your personal Windows VM. Do not run any UninstallString."
+      },
+      "questions": [
+        {
+          "prompt": "What does an uninstall entry prove?",
+          "options": [
+            "Registration evidence",
+            "The app can never be broken",
+            "All users installed"
+          ],
+          "answer": 0,
+          "explanation": "It records installation metadata, not full functional state."
+        },
+        {
+          "prompt": "What is the recommended registry inventory posture?",
+          "options": [
+            "Execute all strings",
+            "Delete missing names",
+            "Read values only"
+          ],
+          "answer": 2,
+          "explanation": "Inventory should not modify state."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "title": "32-bit and 64-bit views",
+      "goal": "Find an application that is missing from the current process view.",
+      "teaching": [
+        {
+          "heading": "One textual key can represent different views",
+          "paragraphs": [
+            "WOW64 redirects certain registry areas according to process architecture. A 32-bit PowerShell process on x64 Windows can receive the 32-bit logical view even when you type the same HKLM path you use in 64-bit PowerShell. In a native 64-bit shell on x64 Windows, the conventional WOW6432Node physical location is often used for diagnosis. Prefer explicit registry view APIs for architecture-robust code rather than hard-coding redirected implementation paths."
+          ]
+        },
+        {
+          "heading": "Use separate queries",
+          "paragraphs": [
+            "reg.exe query provides /reg:32 and /reg:64 to select a view on 64-bit Windows. A native x64 app registration and a 32-bit app registration can coexist under the same product names but have different version and uninstall details. Record the view alongside each result; don't deduplicate by display name alone."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "32-bit and 64-bit views — mental model",
+        "items": [
+          {
+            "label": "64-bit process",
+            "detail": "Native registry view"
+          },
+          {
+            "label": "32-bit process",
+            "detail": "Redirected view"
+          },
+          {
+            "label": "Explicit view",
+            "detail": "reg.exe /reg:32 or /reg:64"
+          },
+          {
+            "label": "Compare",
+            "detail": "Keep architecture metadata"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read specific registry fixture values using explicit views.",
+        "steps": [
+          {
+            "command": "reg.exe query 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Viewer' /v DisplayVersion /reg:64",
+            "output": "HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Viewer\n    DisplayVersion    REG_SZ    2.4.0",
+            "instruction": "Query 64-bit view.",
+            "explanation": "Native viewer is at 2.4."
+          },
+          {
+            "command": "reg.exe query 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Viewer' /v DisplayVersion /reg:32",
+            "output": "HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Viewer\n    DisplayVersion    REG_SZ    2.1.0",
+            "instruction": "Query 32-bit view.",
+            "explanation": "32-bit version differs."
+          }
+        ],
+        "challenge": {
+          "prompt": "Query Publisher for the same 32-bit registration explicitly.",
+          "command": "reg.exe query 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Viewer' /v Publisher /reg:32",
+          "output": "HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Viewer\n    Publisher    REG_SZ    Contoso Lab",
+          "hint": "Change value name, keep /reg:32.",
+          "explanation": "Explicit view makes evidence reproducible."
+        },
+        "realPractice": "On a disposable x64 VM, compare read-only reg.exe query for the uninstall parent using /reg:32 and /reg:64; do not change keys."
+      },
+      "questions": [
+        {
+          "prompt": "Why can identical text paths give different results?",
+          "options": [
+            "Date changes",
+            "WOW64 view selection",
+            "PowerShell adds random names"
+          ],
+          "answer": 1,
+          "explanation": "Process architecture can select a logical view."
+        },
+        {
+          "prompt": "Which flag explicitly selects 32-bit view?",
+          "options": [
+            "/qn",
+            "/x",
+            "/reg:32"
+          ],
+          "answer": 2,
+          "explanation": "reg.exe supports explicit view selection."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Per-user registration and identity",
+      "goal": "Explain why SYSTEM cannot simply read the signed-in user's HKCU.",
+      "teaching": [
+        {
+          "heading": "HKCU follows the executing token",
+          "paragraphs": [
+            "HKCU is the current security identity's user hive. For a normal interactive user this is that user's registry. Under SYSTEM it is not the employee's HKCU. A per-user app registered under a signed-in user's uninstall path may therefore appear missing in a SYSTEM-context script even though the user can run it."
+          ]
+        },
+        {
+          "heading": "Scope-aware evidence",
+          "paragraphs": [
+            "Inspect identity first (whoami) and choose a detection design matching the intended install scope. Machine-wide app detection commonly uses explicit HKLM view; user installs should use a supported user-context design. Do not load or modify other users' hives casually. User data, profile and permission boundaries affect what evidence you can access."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Per-user registration and identity — mental model",
+        "items": [
+          {
+            "label": "Interactive user",
+            "detail": "HKCU of that user"
+          },
+          {
+            "label": "SYSTEM",
+            "detail": "Different HKCU"
+          },
+          {
+            "label": "HKLM",
+            "detail": "Machine-wide registration"
+          },
+          {
+            "label": "Detection",
+            "detail": "Match intended scope"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "An interactive-user fixture has a per-user application.",
+        "steps": [
+          {
+            "command": "whoami",
+            "output": "labpc\\learner",
+            "instruction": "Read executing identity.",
+            "explanation": "The fixture's HKCU is learner's hive."
+          },
+          {
+            "command": "Test-Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Viewer'",
+            "output": "True",
+            "instruction": "Check user registration.",
+            "explanation": "The user has a registration."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read its DisplayVersion from HKCU.",
+          "command": "(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Viewer').DisplayVersion",
+          "output": "2.0.0",
+          "hint": "Use Get-ItemProperty rather than an HKLM path.",
+          "explanation": "The registration is scoped to the executing user."
+        },
+        "realPractice": "On your personal VM compare whoami and current user's uninstall registrations. Avoid elevated or SYSTEM impersonation unless you use an isolated test plan."
+      },
+      "questions": [
+        {
+          "prompt": "Which account's hive does HKCU reference when script runs as SYSTEM?",
+          "options": [
+            "The employee automatically",
+            "The executing SYSTEM identity",
+            "Every signed-in user"
+          ],
+          "answer": 1,
+          "explanation": "HKCU resolves to current identity."
+        },
+        {
+          "prompt": "Which scope is appropriate for a machine app usually?",
+          "options": [
+            "HKLM with intended view",
+            "Current Downloads folder",
+            "Random user's HKCU"
+          ],
+          "answer": 0,
+          "explanation": "Machine-wide evidence should be machine-scoped."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Preferred broad classic application lookup?",
+      "options": [
+        "Run every UninstallString",
+        "Read uninstall registrations",
+        "Use Win32_Product indiscriminately"
+      ],
+      "answer": 1,
+      "explanation": "Registry lookup is read-only and avoids consistency checks."
+    },
+    {
+      "prompt": "What can DisplayVersion be?",
+      "options": [
+        "Always an integer",
+        "Absent or vendor-formatted string",
+        "Guaranteed semantic version"
+      ],
+      "answer": 1,
+      "explanation": "Version strings vary."
+    },
+    {
+      "prompt": "Which identifies the active account?",
+      "options": [
+        "whoami",
+        "Get-Date",
+        "Get-FileHash"
+      ],
+      "answer": 0,
+      "explanation": "Identity determines HKCU context."
+    },
+    {
+      "prompt": "What should inventory record when comparing views?",
+      "options": [
+        "Only display name",
+        "View and exact key as well as metadata",
+        "Only total count"
+      ],
+      "answer": 1,
+      "explanation": "View distinguishes coexisting variants."
+    },
+    {
+      "prompt": "If uninstall registration is missing, is the app necessarily absent?",
+      "options": [
+        "No",
+        "Yes",
+        "Only on x64"
+      ],
+      "answer": 0,
+      "explanation": "App type and registration scope matter."
+    }
+  ]
+}

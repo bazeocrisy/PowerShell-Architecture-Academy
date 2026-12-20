@@ -1,0 +1,364 @@
+{
+  "number": 28,
+  "title": "Uninstall safely and verify removal",
+  "summary": "Identify exact product, plan unattended removal, preserve data, and detect absence.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Windows Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/command-line-options",
+      "note": "MSI install, uninstall and verbose log arguments"
+    },
+    {
+      "title": "Standard Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/standard-installer-command-line-options",
+      "note": "Quiet and restart options"
+    },
+    {
+      "title": "Uninstall registry properties",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/uninstall-registry-key",
+      "note": "Registration entries for MSI apps"
+    },
+    {
+      "title": "Windows Installer error codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/error-codes",
+      "note": "MSI exit code semantics"
+    },
+    {
+      "title": "Add and assign Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Installation intent, return codes, detection and dependencies"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Uninstall is not deleting files",
+      "goal": "Understand installer-owned removal and scope.",
+      "teaching": [
+        {
+          "heading": "Why not remove the folder?",
+          "paragraphs": [
+            "An install can add services, component registrations, file associations and shared libraries. Deleting the application's directory can leave inconsistent state or remove important data without deregistration. Use vendor-supported uninstall mechanisms; MSI products usually support msiexec /x with the exact ProductCode."
+          ]
+        },
+        {
+          "heading": "Know what must remain",
+          "paragraphs": [
+            "Uninstall can preserve user settings, caches and shared runtime dependencies intentionally. The expected postcondition is not always an empty directory. Decide whether user data should remain and follow organizational policies; don't automatically delete profiles or shared runtime directories. The user's identity and installer scope must match the target registration."
+          ]
+        },
+        {
+          "heading": "Document the target",
+          "paragraphs": [
+            "For an exact product uninstall, record the installed version and intended architecture, then choose the documented command. A stale registration or differently scoped application may otherwise cause a removal request to affect unintended state or report an inaccurate outcome."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Uninstall is not deleting files — mental model",
+        "items": [
+          {
+            "label": "Target",
+            "detail": "Exact app identity"
+          },
+          {
+            "label": "Mechanism",
+            "detail": "Supported uninstall"
+          },
+          {
+            "label": "Preserve",
+            "detail": "User data and shared prerequisites"
+          },
+          {
+            "label": "Verify",
+            "detail": "Expected removal evidence"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect a fictional MSI uninstall entry.",
+        "steps": [
+          {
+            "command": "(Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{11111111-2222-4333-8444-555555555555}').DisplayName",
+            "output": "Contoso Viewer",
+            "instruction": "Confirm product name.",
+            "explanation": "Identity established from actual key."
+          },
+          {
+            "command": "(Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{11111111-2222-4333-8444-555555555555}').UninstallString",
+            "output": "MsiExec.exe /I{11111111-2222-4333-8444-555555555555}",
+            "instruction": "Read stored command as data.",
+            "explanation": "An MSI ARP command may use /I for maintenance, not a silent uninstall."
+          }
+        ],
+        "challenge": {
+          "prompt": "Preview a silent /x removal command with /norestart for that GUID using Write-Output.",
+          "command": "Write-Output 'msiexec.exe /x {11111111-2222-4333-8444-555555555555} /qn /norestart'",
+          "output": "msiexec.exe /x {11111111-2222-4333-8444-555555555555} /qn /norestart",
+          "hint": "For MSI remove via /x and known ProductCode; output text only.",
+          "explanation": "This is a preview, not a removal."
+        },
+        "realPractice": "Read a trusted app's uninstall information on your disposable VM; do not execute the raw registry value."
+      },
+      "questions": [
+        {
+          "prompt": "Should deleting Program Files be the default uninstall method?",
+          "options": [
+            "Yes",
+            "No",
+            "Only if a reboot is pending"
+          ],
+          "answer": 1,
+          "explanation": "Use supported installer removal."
+        },
+        {
+          "prompt": "Can uninstall intentionally preserve user settings?",
+          "options": [
+            "Yes",
+            "No",
+            "Only MSI never does"
+          ],
+          "answer": 0,
+          "explanation": "Expected absence must be defined."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Build a controlled removal command",
+      "goal": "Separate uninstall syntax from registration strings and context.",
+      "teaching": [
+        {
+          "heading": "Commands differ",
+          "paragraphs": [
+            "The registered UninstallString may be interactive, include an executable path plus arguments, or call a maintenance dialog. QuietUninstallString may exist for some vendor products, but still validate source, quoting and semantics. Do not evaluate arbitrary registry data as code. Consult vendor deployment documentation and construct a known approved command with explicit target and parameters."
+          ]
+        },
+        {
+          "heading": "Handle repeated requests",
+          "paragraphs": [
+            "If app detection proves absence before removal, the desired state is already reached; a well-designed wrapper can return documented success without launching uninstall. MSI 1605 means the product is unknown to Windows Installer; that may arise when the code is wrong or the product already absent. Validate actual absence before treating 1605 as harmless. Preserve 3010 when documented restart is needed."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Build a controlled removal command — mental model",
+        "items": [
+          {
+            "label": "Read",
+            "detail": "Known registration"
+          },
+          {
+            "label": "Construct",
+            "detail": "Approved command"
+          },
+          {
+            "label": "Execute in test",
+            "detail": "Context and outcome"
+          },
+          {
+            "label": "Re-check",
+            "detail": "Absence + data preserved"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read fictional EXE metadata.",
+        "steps": [
+          {
+            "command": "(Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ExampleEditor').UninstallString",
+            "output": "\"C:\\Program Files\\Example\\Editor\\uninstall.exe\"",
+            "instruction": "Inspect normal uninstall string.",
+            "explanation": "It may be interactive."
+          },
+          {
+            "command": "(Get-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ExampleEditor').QuietUninstallString",
+            "output": "\"C:\\Program Files\\Example\\Editor\\uninstall.exe\" --silent",
+            "instruction": "Inspect vendor fixture quiet string.",
+            "explanation": "This flag is specific to the fictional vendor."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether MSI code 1605 equals the expected unknown-product code.",
+          "command": "1605 -eq 1605",
+          "output": "True",
+          "hint": "Use -eq.",
+          "explanation": "Confirm absence independently before mapping to success."
+        },
+        "realPractice": "In a disposable VM, create an uninstall validation plan with exact app identity, documented silent syntax, user data expectations and log path before removal."
+      },
+      "questions": [
+        {
+          "prompt": "Is QuietUninstallString always present and trusted?",
+          "options": [
+            "Yes",
+            "No",
+            "Only for Windows Update"
+          ],
+          "answer": 1,
+          "explanation": "It may be absent; verify vendor semantics."
+        },
+        {
+          "prompt": "When can a 1605 outcome be treated as already absent?",
+          "options": [
+            "Always",
+            "Only after independently confirming target absence and correct identity",
+            "Never under any circumstances"
+          ],
+          "answer": 1,
+          "explanation": "Unknown product can also be a wrong GUID."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Removal verification and Intune",
+      "goal": "Use the inverse desired-state check and validate reboot semantics.",
+      "teaching": [
+        {
+          "heading": "Test after uninstall",
+          "paragraphs": [
+            "An installed app detection check should now be false. If an executable is removed but old registry registration remains, investigate before changing detection to hide the problem. A reboot may finalize file changes. Record what remains and whether it is intentionally preserved. A management service can consider the app still installed if its detection rule matches stale evidence."
+          ]
+        },
+        {
+          "heading": "Assignment matters",
+          "paragraphs": [
+            "An uninstall command is configured with a Win32 app and invoked under the applicable intent. Don't assign conflicting required and uninstall policies to the same devices. Review app assignments in a test tenant only; this course uses no tenant. Confirm the app isn't immediately re-offered by a separate required assignment."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Removal verification and Intune — mental model",
+        "items": [
+          {
+            "label": "Uninstall outcome",
+            "detail": "Exit code"
+          },
+          {
+            "label": "Detection false",
+            "detail": "Target absent"
+          },
+          {
+            "label": "Preserved residue",
+            "detail": "Expected data"
+          },
+          {
+            "label": "Assignment",
+            "detail": "No install/uninstall conflict"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Simulate the post-uninstall state.",
+        "steps": [
+          {
+            "command": "Test-Path 'C:\\Program Files\\Contoso\\Viewer.exe'",
+            "output": "False",
+            "instruction": "Check executable absence.",
+            "explanation": "Target binary is gone in the fixture."
+          },
+          {
+            "command": "Test-Path 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{11111111-2222-4333-8444-555555555555}'",
+            "output": "False",
+            "instruction": "Check registration absence.",
+            "explanation": "MSI target registration gone in fixture."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether intentionally preserved user settings C:\\Lab\\ViewerSettings.json remain.",
+          "command": "Test-Path 'C:\\Lab\\ViewerSettings.json'",
+          "output": "True",
+          "hint": "Use Test-Path on the settings file.",
+          "explanation": "Settings remain per the removal requirements."
+        },
+        "realPractice": "On paper, define removal success for a sample application that leaves settings but removes binary and product registration."
+      },
+      "questions": [
+        {
+          "prompt": "What if detection remains true after apparently successful uninstall?",
+          "options": [
+            "Ignore it",
+            "Investigate stale evidence and expected state",
+            "Force every rule false"
+          ],
+          "answer": 1,
+          "explanation": "A true rule may indicate incomplete removal or wrong criteria."
+        },
+        {
+          "prompt": "Can a separate Required assignment reinstall an app?",
+          "options": [
+            "Yes",
+            "No",
+            "Only on ARM64"
+          ],
+          "answer": 0,
+          "explanation": "Conflicting policy needs review."
+        }
+      ],
+      "sourceIndexes": [
+        3,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Why identify the precise ProductCode?",
+      "options": [
+        "Prevent removing wrong product",
+        "Improve download speed",
+        "Make every app machine-wide"
+      ],
+      "answer": 0,
+      "explanation": "Exact identity matters."
+    },
+    {
+      "prompt": "Should registry strings be passed to Invoke-Expression?",
+      "options": [
+        "Yes",
+        "No",
+        "Only when silent"
+      ],
+      "answer": 1,
+      "explanation": "Treat registry contents as data."
+    },
+    {
+      "prompt": "MSI code 1605 means what?",
+      "options": [
+        "Unknown product",
+        "Success reboot required",
+        "Another install running"
+      ],
+      "answer": 0,
+      "explanation": "Verify correct target and absence."
+    },
+    {
+      "prompt": "Correct removal may leave what?",
+      "options": [
+        "User preferences intentionally retained",
+        "Guaranteed nothing",
+        "Every old binary"
+      ],
+      "answer": 0,
+      "explanation": "Postcondition should define expected data retention."
+    },
+    {
+      "prompt": "Which is stronger removal evidence?",
+      "options": [
+        "Only original MSI missing",
+        "Expected installed binary and product registration absent",
+        "Log named uninstall exists"
+      ],
+      "answer": 1,
+      "explanation": "Verify actual installed state."
+    }
+  ]
+}

@@ -1,0 +1,363 @@
+{
+  "number": 27,
+  "title": "Build robust install wrappers",
+  "summary": "Handle script-relative payload paths, log placement, native outcomes and predictable deployment.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Windows Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/command-line-options",
+      "note": "MSI install, uninstall and verbose log arguments"
+    },
+    {
+      "title": "Standard Installer command-line options",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/standard-installer-command-line-options",
+      "note": "Quiet and restart options"
+    },
+    {
+      "title": "Add and assign Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Installation intent, return codes, detection and dependencies"
+    },
+    {
+      "title": "Windows Installer error codes",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/error-codes",
+      "note": "MSI exit code semantics"
+    },
+    {
+      "title": "Prepare Win32 app content",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/create-win32-package",
+      "note": "Content Prep Tool and source folder"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Script-relative paths",
+      "goal": "Resolve content from the script rather than the current directory.",
+      "teaching": [
+        {
+          "heading": "Where am I?",
+          "paragraphs": [
+            "$PWD reflects the current location of PowerShell. $PSScriptRoot inside a script is the directory containing that script, which remains a useful anchor if Intune launches it from a changing cache path. In an interactive console it may be empty, so these illustrations simulate the variable inside a script. Use Join-Path to construct payload locations. Quote resulting absolute paths.",
+            "Test-Path can verify file presence before launching. A missing payload should generate a clear failure instead of guessing a fallback directory. Include all required dependencies in the source payload or configure explicitly managed dependency apps."
+          ]
+        },
+        {
+          "heading": "Keep content deterministic",
+          "paragraphs": [
+            "If install.ps1 lives beside Viewer.msi, Join-Path with the script root will still resolve media when the caller's current directory is C:\\Windows. This matters when management execution starts without the interactive working directory you used to test."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Script-relative paths — mental model",
+        "items": [
+          {
+            "label": "$PWD",
+            "detail": "Caller working directory"
+          },
+          {
+            "label": "$PSScriptRoot",
+            "detail": "Script directory"
+          },
+          {
+            "label": "Join-Path",
+            "detail": "Predictable path"
+          },
+          {
+            "label": "Test-Path",
+            "detail": "Preflight payload"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Simulated script context, with fixture payload under script root.",
+        "steps": [
+          {
+            "command": "$PSScriptRoot",
+            "output": "C:\\Lab\\Source",
+            "instruction": "Read wrapper directory.",
+            "explanation": "This is the simulated script root."
+          },
+          {
+            "command": "Join-Path $PSScriptRoot 'Viewer.msi'",
+            "output": "C:\\Lab\\Source\\Viewer.msi",
+            "instruction": "Construct media path.",
+            "explanation": "Join-Path handles path separator."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check the script-relative Viewer.msi payload using Test-Path with Join-Path.",
+          "command": "Test-Path (Join-Path $PSScriptRoot 'Viewer.msi')",
+          "output": "True",
+          "hint": "Nest Join-Path in parentheses.",
+          "explanation": "Fail early if required file isn't present."
+        },
+        "realPractice": "Create a benign script in your VM that prints $PSScriptRoot and $PWD; run it from two working directories."
+      },
+      "questions": [
+        {
+          "prompt": "Which variable anchors a script's own directory?",
+          "options": [
+            "$PWD",
+            "$PSScriptRoot",
+            "$LASTEXITCODE"
+          ],
+          "answer": 1,
+          "explanation": "Script root anchors companion content."
+        },
+        {
+          "prompt": "If the payload is missing, what should the wrapper do?",
+          "options": [
+            "Fail clearly",
+            "Download any file",
+            "Return 0 silently"
+          ],
+          "answer": 0,
+          "explanation": "A deterministic preflight must not mask missing media."
+        }
+      ],
+      "sourceIndexes": [
+        4
+      ]
+    },
+    {
+      "title": "Log directory and argument construction",
+      "goal": "Compose a safe command with explicit paths.",
+      "teaching": [
+        {
+          "heading": "Write logs outside ephemeral content",
+          "paragraphs": [
+            "Intune may clean cached source after execution. Use an approved writable log directory such as a dedicated subdirectory of ProgramData for a machine-scope wrapper; for a user-scope wrapper consider user's writable application-data folder. Ensure appropriate access restrictions and create directories before running an installer. Detailed logs may expose properties; never embed passwords in arguments or logs."
+          ]
+        },
+        {
+          "heading": "Build but don't evaluate",
+          "paragraphs": [
+            "Construct one quoted argument string for a known MSI installer and pass it to Start-Process through -ArgumentList. For a trusted MSI, /i points to media, /qn suppresses UI, /norestart avoids auto restart, /L*v points to the log path. Do not concatenate untrusted input and use Invoke-Expression. In these labs we build strings but never start an installation."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Log directory and argument construction — mental model",
+        "items": [
+          {
+            "label": "Payload path",
+            "detail": "Script-relative"
+          },
+          {
+            "label": "Log path",
+            "detail": "Durable writable directory"
+          },
+          {
+            "label": "Arguments",
+            "detail": "Quote paths"
+          },
+          {
+            "label": "Execution",
+            "detail": "Separate program from string"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Preview paths and arguments.",
+        "steps": [
+          {
+            "command": "Join-Path $env:ProgramData 'Contoso\\Logs\\Viewer-install.log'",
+            "output": "C:\\ProgramData\\Contoso\\Logs\\Viewer-install.log",
+            "instruction": "Build stable log path.",
+            "explanation": "ProgramData is not the Intune temporary cache."
+          },
+          {
+            "command": "Write-Output '/i \"C:\\Lab\\Source\\Viewer.msi\" /qn /norestart'",
+            "output": "/i \"C:\\Lab\\Source\\Viewer.msi\" /qn /norestart",
+            "instruction": "Preview arguments.",
+            "explanation": "No installer runs."
+          }
+        ],
+        "challenge": {
+          "prompt": "Use Write-Output to preview /L*v and the quoted path C:\\ProgramData\\Contoso\\Logs\\Viewer-install.log.",
+          "command": "Write-Output '/L*v \"C:\\ProgramData\\Contoso\\Logs\\Viewer-install.log\"'",
+          "output": "/L*v \"C:\\ProgramData\\Contoso\\Logs\\Viewer-install.log\"",
+          "hint": "Put the entire argument string in single quotes.",
+          "explanation": "Inner double quotes protect path boundaries."
+        },
+        "realPractice": "Create an ordinary disposable VM test directory in your profile and practice Join-Path with paths containing spaces. Don't launch an installer."
+      },
+      "questions": [
+        {
+          "prompt": "Why use a log directory outside the temporary cache?",
+          "options": [
+            "Logs remain accessible after content cleanup",
+            "It avoids every failure",
+            "It changes installer architecture"
+          ],
+          "answer": 0,
+          "explanation": "Preserve evidence."
+        },
+        {
+          "prompt": "Why avoid Invoke-Expression with arbitrary strings?",
+          "options": [
+            "It is the only way to quote",
+            "It can execute injected content",
+            "It never executes"
+          ],
+          "answer": 1,
+          "explanation": "Treat strings as data."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Wait, capture and return",
+      "goal": "Make the management service receive the correct native result.",
+      "teaching": [
+        {
+          "heading": "Native process result",
+          "paragraphs": [
+            "Start-Process -Wait -PassThru starts a process and waits, returning a Process object whose ExitCode can be read after completion. Without -Wait the wrapper can finish too early, before files and registry registration exist. A vendor bootstrapper can launch a detached process; validate completion behavior in the VM even with -Wait in place."
+          ]
+        },
+        {
+          "heading": "A wrapper's contract",
+          "paragraphs": [
+            "For example in a trusted, isolated MSI test: build an approved argument string in $arguments, then use $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $arguments -Wait -PassThru; $code = $process.ExitCode; exit $code. The earlier modules introduced code 3010, which must not be collapsed to zero if the deployment uses a soft-reboot mapping. If Start-Process itself fails, return a documented failure and capture error details without secrets."
+          ]
+        },
+        {
+          "heading": "Keep script behavior simple",
+          "paragraphs": [
+            "Use explicit preflight and exception handling, then one result path. A wrapper is not an opportunity to disable security controls. Run it first on a VM with test media and verify installation, then independently verify uninstall and detection."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Wait, capture and return — mental model",
+        "items": [
+          {
+            "label": "Preflight",
+            "detail": "Payload and log directory"
+          },
+          {
+            "label": "Run",
+            "detail": "Start-Process Wait PassThru"
+          },
+          {
+            "label": "Capture",
+            "detail": "ExitCode"
+          },
+          {
+            "label": "Return",
+            "detail": "Preserve result"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The lab models an MSI process object; no process is launched.",
+        "steps": [
+          {
+            "command": "$process = [pscustomobject]@{ ExitCode = 3010 }; $process.ExitCode",
+            "output": "3010",
+            "instruction": "Inspect simulated process result.",
+            "explanation": "ExitCode is preserved."
+          },
+          {
+            "command": "$code = $process.ExitCode; $code",
+            "output": "3010",
+            "instruction": "Save the outcome.",
+            "explanation": "Return it under configured mapping."
+          }
+        ],
+        "challenge": {
+          "prompt": "Test whether $code equals 3010.",
+          "command": "$code -eq 3010",
+          "output": "True",
+          "hint": "Use equality operator.",
+          "explanation": "This result needs restart."
+        },
+        "realPractice": "Write a wrapper skeleton in your VM using only a benign process such as cmd.exe /c exit 7, -Wait, -PassThru; inspect ExitCode without touching installed apps."
+      },
+      "questions": [
+        {
+          "prompt": "Which combination waits and returns a process object?",
+          "options": [
+            "-NoNewWindow only",
+            "-Wait -PassThru",
+            "-WhatIf only"
+          ],
+          "answer": 1,
+          "explanation": "The two flags serve separate purposes."
+        },
+        {
+          "prompt": "What should be returned for configured MSI 3010 soft reboot?",
+          "options": [
+            "0",
+            "3010",
+            "Always 1603"
+          ],
+          "answer": 1,
+          "explanation": "Retain reboot-required meaning."
+        }
+      ],
+      "sourceIndexes": [
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Why use $PSScriptRoot?",
+      "options": [
+        "It always means C:\\Windows",
+        "It anchors files to the wrapper location",
+        "It stores exit codes"
+      ],
+      "answer": 1,
+      "explanation": "Working directory may vary."
+    },
+    {
+      "prompt": "When should source and log directories be checked?",
+      "options": [
+        "Before running",
+        "Only after failure",
+        "Never"
+      ],
+      "answer": 0,
+      "explanation": "Fail preflight clearly."
+    },
+    {
+      "prompt": "Which is an appropriate log location for machine scope?",
+      "options": [
+        "Temporary source cache only",
+        "Dedicated protected ProgramData subfolder",
+        "An arbitrary user's Desktop"
+      ],
+      "answer": 1,
+      "explanation": "Logs should be durable and appropriately writable."
+    },
+    {
+      "prompt": "What does -PassThru provide?",
+      "options": [
+        "The process object",
+        "A universal code map",
+        "A new registry hive"
+      ],
+      "answer": 0,
+      "explanation": "Process object exposes ExitCode."
+    },
+    {
+      "prompt": "A wrapper catches an error and emits success. What is wrong?",
+      "options": [
+        "Nothing",
+        "It hides a failure",
+        "It makes detection more reliable"
+      ],
+      "answer": 1,
+      "explanation": "Failure must propagate."
+    }
+  ]
+}

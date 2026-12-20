@@ -1,0 +1,342 @@
+{
+  "number": 43,
+  "title": "Win32 requirement scripts",
+  "summary": "Decide whether an app should run on a device before attempting installation.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Add, assign and monitor Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Requirements, detection, command lines, intent and return codes."
+    },
+    {
+      "title": "Understand the Intune management extension",
+      "url": "https://learn.microsoft.com/en-us/intune/intune-service/apps/intune-management-extension",
+      "note": "Agent prerequisites, service, check-ins, logs."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Applicability versus detection",
+      "goal": "Identify conditions that make an app eligible and conditions that prove it is present.",
+      "teaching": [
+        {
+          "heading": "Different questions",
+          "paragraphs": [
+            "A requirement asks whether this landscape is appropriate for the app, for example architecture, minimum Windows version, disk space or a prerequisite state. A detection rule asks whether the intended product is already installed. These decisions are related but never interchangeable: a device might meet every requirement and still lack the app. Likewise an unsupported device may have the product from a previous deployment.",
+            "Prefer built-in architecture, OS and disk constraints when they reliably express intent. A custom requirement script is useful when eligibility depends on a branch of logic that cannot be encoded directly, such as a particular combination of evidence. A requirement must not make changes. It is part of evaluation, not installation."
+          ]
+        },
+        {
+          "heading": "Data type and comparisons",
+          "paragraphs": [
+            "A custom requirement returning exit code zero allows Intune to interpret standard output using the configured type and comparison operator. For example, an integer value 20 can be compared against a threshold of 16. Return a single intentional output value. Other diagnostic lines can interfere with comparison. Use a separate log if evidence is needed. Distinguish script failure from a legitimate negative comparison."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Gate sequence",
+        "items": [
+          {
+            "label": "Requirement",
+            "detail": "Can this app apply?"
+          },
+          {
+            "label": "Detection",
+            "detail": "Is it already installed?"
+          },
+          {
+            "label": "Install",
+            "detail": "Only when applicable and needed"
+          },
+          {
+            "label": "Post-detection",
+            "detail": "Is the desired product present?"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "An app requires a 64-bit OS and at least 16 GB memory; explore a synthetic VM.",
+        "steps": [
+          {
+            "command": "[Environment]::Is64BitOperatingSystem",
+            "output": "True",
+            "instruction": "Check native architecture eligibility.",
+            "explanation": "A 64-bit OS can meet the proposed requirement."
+          },
+          {
+            "command": "[math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)",
+            "output": "32",
+            "instruction": "Calculate whole GB as an integer.",
+            "explanation": "Set the requirement output type Integer, operator greater than or equal to, value 16."
+          }
+        ],
+        "challenge": {
+          "prompt": "Compare the synthetic memory return 32 to the minimum of 16.",
+          "command": "32 -ge 16",
+          "output": "True",
+          "hint": "Use the greater-than-or-equal operator.",
+          "explanation": "The sample meets the memory condition."
+        },
+        "realPractice": "Use [Environment] and the CIM query on a personal VM. Do not deploy the requirement; choose an appropriate built-in test first."
+      },
+      "questions": [
+        {
+          "prompt": "What does a requirement rule establish?",
+          "options": [
+            "Installed app version by definition",
+            "Installation success",
+            "Eligibility"
+          ],
+          "answer": 2,
+          "explanation": "Requirements gate applicability."
+        },
+        {
+          "prompt": "How should a custom integer requirement output be formatted?",
+          "options": [
+            "A verbose multi-line debug trace",
+            "An HTML report",
+            "One intentional integer"
+          ],
+          "answer": 2,
+          "explanation": "The configured comparison expects a predictable value."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Write a requirement script",
+      "goal": "Separate output calculation, success and errors.",
+      "teaching": [
+        {
+          "heading": "Contract",
+          "paragraphs": [
+            "Consider a rule that requires at least 16 whole GB RAM. A script can query bytes using CIM, divide by PowerShell’s 1GB constant and round down. The console should emit only the integer. An explicit exit 0 communicates that the query completed successfully; a failed query should return nonzero instead of inventing a value. Set -ErrorAction Stop inside a try/catch when querying a cmdlet that can emit non-terminating errors.",
+            "Example design: try { $gb = [math]::Floor((Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory / 1GB); Write-Output ([int]$gb); exit 0 } catch { exit 1 }. If a valid query returns 8, script success remains 0 and the portal comparison fails appropriately. Do not emit \"false\" for an integer-configured requirement."
+          ]
+        },
+        {
+          "heading": "Target process context",
+          "paragraphs": [
+            "Run the script in the configured architecture, using the intended security context. An x86 application can still have a machine requirement on 64-bit Windows. Test the data type, context, missing evidence and access errors in a disposable VM before configuring an assignment."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Read requirement output",
+        "items": [
+          {
+            "label": "Exit 0",
+            "detail": "Query ran successfully"
+          },
+          {
+            "label": "STDOUT 8",
+            "detail": "Valid integer below threshold"
+          },
+          {
+            "label": "Rule 16",
+            "detail": "Comparison evaluates false"
+          },
+          {
+            "label": "Exit 1",
+            "detail": "Query failed; do not fabricate output"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Use the simulator to explore integer outputs; avoid exiting your interactive live shell.",
+        "steps": [
+          {
+            "command": "$gb = 8",
+            "output": "(no output)",
+            "instruction": "Store representative memory value.",
+            "explanation": "The query result is simulated here."
+          },
+          {
+            "command": "Write-Output ([int]$gb)",
+            "output": "8",
+            "instruction": "Emit a single typed value.",
+            "explanation": "Output data is valid even though eligibility is false."
+          }
+        ],
+        "challenge": {
+          "prompt": "Evaluate whether $gb meets 16 GB minimum.",
+          "command": "$gb -ge 16",
+          "output": "False",
+          "hint": "Use -ge.",
+          "explanation": "A clean negative requirement is not an installer failure."
+        },
+        "realPractice": "Save a read-only script to a lab folder; test with fixed 8 and 32 GB fixtures. Use exit only in an isolated child process."
+      },
+      "questions": [
+        {
+          "prompt": "What should a valid below-threshold result report?",
+          "options": [
+            "Force the threshold value",
+            "Successful query, value below threshold",
+            "Always throw"
+          ],
+          "answer": 1,
+          "explanation": "Comparison should evaluate the valid result."
+        },
+        {
+          "prompt": "Why use -ErrorAction Stop with try/catch?",
+          "options": [
+            "To catch non-terminating cmdlet errors",
+            "To bypass execution policy",
+            "To restart Windows"
+          ],
+          "answer": 0,
+          "explanation": "It converts relevant non-terminating errors into catchable errors."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    },
+    {
+      "title": "Test the rule before packaging",
+      "goal": "Design acceptable, rejected, and error cases.",
+      "teaching": [
+        {
+          "heading": "Boundary cases",
+          "paragraphs": [
+            "An eligibility rule is incomplete until it has evidence for values on both sides of the limit. For a minimum of 16 GB, test 15, 16 and 17; the exact boundary belongs in your test matrix. If the criteria are combined, explicitly test each requirement alone and in combination. An inclusive threshold uses -ge, not -gt.",
+            "Do not confuse OS feature release (24H2) with the marketing name or a single patch build. A requirement for a specific version and architecture should compare the relevant feature release or appropriate numeric version, with allowances for future releases only if tested. Version strings can sort incorrectly; use [version] when comparing comparable version components."
+          ]
+        },
+        {
+          "heading": "Document and avoid side effects",
+          "paragraphs": [
+            "Record the script name, source of the measured property, target architecture, output type/operator/value, and test results. Requirements should not install dependencies, create marker files, or change registry state. For missing prerequisites use explicit dependency configuration or packaged logic, not a custom requirement that secretly repairs the workstation."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Test matrix",
+        "items": [
+          {
+            "label": "15 GB",
+            "detail": "Fail"
+          },
+          {
+            "label": "16 GB",
+            "detail": "Pass"
+          },
+          {
+            "label": "17 GB",
+            "detail": "Pass"
+          },
+          {
+            "label": "Query error",
+            "detail": "Fail closed and investigate"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Evaluate three boundary memory values.",
+        "steps": [
+          {
+            "command": "15 -ge 16",
+            "output": "False",
+            "instruction": "Check below minimum.",
+            "explanation": "This device is ineligible."
+          },
+          {
+            "command": "16 -ge 16",
+            "output": "True",
+            "instruction": "Check the boundary.",
+            "explanation": "The inclusive minimum accepts exactly 16."
+          }
+        ],
+        "challenge": {
+          "prompt": "Evaluate 17 against the same threshold.",
+          "command": "17 -ge 16",
+          "output": "True",
+          "hint": "Use the same comparison.",
+          "explanation": "Above-minimum hardware passes."
+        },
+        "realPractice": "Build a written table of pass, fail and error cases using mocked numbers. Repeat for your own app’s OS and architecture constraints."
+      },
+      "questions": [
+        {
+          "prompt": "Which operator accepts a minimum boundary of exactly 16?",
+          "options": [
+            "-lt",
+            "-ge",
+            "-gt"
+          ],
+          "answer": 1,
+          "explanation": "Greater-than-or-equal includes the boundary."
+        },
+        {
+          "prompt": "Should a requirement script install the prerequisite?",
+          "options": [
+            "Yes",
+            "Only if hidden",
+            "No"
+          ],
+          "answer": 2,
+          "explanation": "Requirements should observe eligibility, not change state."
+        }
+      ],
+      "sourceIndexes": [
+        0
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A device has sufficient RAM and the supported architecture but does not contain the app. How should requirement and detection evaluate?",
+      "options": [
+        "Requirement failed solely because app is missing",
+        "Both indicate installed",
+        "Requirement met, detection not found"
+      ],
+      "answer": 2,
+      "explanation": "Eligibility and installed presence are different conditions."
+    },
+    {
+      "prompt": "An integer requirement script uses a >=16 comparison. Which output is reliable when the measured RAM is 20 GB?",
+      "options": [
+        "20 and exit 0",
+        "True",
+        "Measured memory: 20 followed by diagnostics"
+      ],
+      "answer": 0,
+      "explanation": "The configured comparison expects the intentional integer data and a successful script execution."
+    },
+    {
+      "prompt": "A health query succeeds and returns 8 under a minimum 16 rule. What should the script and comparison report?",
+      "options": [
+        "Exit 0 and output 16 so the comparison passes",
+        "Exit 1 because query failed",
+        "Exit 0 with output 8; requirement comparison fails"
+      ],
+      "answer": 2,
+      "explanation": "A valid below-threshold observation is distinct from failure to query."
+    },
+    {
+      "prompt": "The custom integer threshold is inclusive. Which pilot values expose an off-by-one error best?",
+      "options": [
+        "Only 20 and 32",
+        "15, 16 and 17",
+        "Only 8 and 15"
+      ],
+      "answer": 1,
+      "explanation": "Below, at and above the threshold verify the inclusive boundary."
+    },
+    {
+      "prompt": "A requirement script cannot read a needed property due to access failure. What is the proper behavior?",
+      "options": [
+        "Signal the failed query and investigate context; do not establish eligibility",
+        "Install the missing application as a side effect",
+        "Emit a fabricated passing value"
+      ],
+      "answer": 0,
+      "explanation": "A requirement is a read-only observation, not remediation or invented evidence."
+    }
+  ]
+}

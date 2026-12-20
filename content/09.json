@@ -1,0 +1,354 @@
+{
+  "number": 9,
+  "title": "Conditions and loops",
+  "summary": "Control script flow, select a path for each observed state and repeat safe checks.",
+  "minutes": 50,
+  "sources": [
+    {
+      "title": "If statements",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_if",
+      "note": "Conditional branch behavior."
+    },
+    {
+      "title": "Foreach statements",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_foreach",
+      "note": "Iterate a collection."
+    },
+    {
+      "title": "While statements",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_while",
+      "note": "Condition-driven repetition."
+    },
+    {
+      "title": "Logical operators",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_logical_operators",
+      "note": "Combine branch conditions."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Branch with if, elseif and else",
+      "goal": "Translate an evidence rule into one chosen action.",
+      "teaching": [
+        {
+          "heading": "An if statement is a decision",
+          "paragraphs": [
+            "Write if (condition) { statements } to execute code only when the condition evaluates true. You can add elseif for alternatives and else for a fallback. Tests are evaluated in order and the first matching branch executes. This makes the ordering meaningful: put special cases before broad cases. PowerShell uses parentheses around the condition and braces around each statement block.",
+            "A deployment wrapper may observe three states: absent, installed but outdated, and installed at an acceptable version. Your code should distinguish those states rather than treating everything except current version as a successful detection. Plan for a query error as well; unable to determine state is different from absent. This module uses fictional values so no installer is run."
+          ]
+        },
+        {
+          "heading": "Before choosing a branch",
+          "paragraphs": [
+            "Ensure the condition is explicit and uses correct types. Check presence before comparing a possibly missing version. Where multiple criteria overlap, map the branches as a decision tree before writing code. Test every branch, including equal-to-minimum and greater-than-minimum version scenarios."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Decision tree",
+        "items": [
+          {
+            "label": "Absent",
+            "detail": "Report absent"
+          },
+          {
+            "label": "Present, version below floor",
+            "detail": "Report outdated"
+          },
+          {
+            "label": "Present, version meets floor",
+            "detail": "Report compliant"
+          },
+          {
+            "label": "Evidence unavailable",
+            "detail": "Investigate query failure"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Classify fictional software observations.",
+        "steps": [
+          {
+            "command": "$present = $false; if ($present) { 'Present' } else { 'Absent' }",
+            "output": "Absent",
+            "instruction": "Run a presence decision.",
+            "explanation": "The else branch executes because the condition is false."
+          },
+          {
+            "command": "$v = [version]'2.0'; if ($v -lt [version]'2.1') { 'Outdated' } else { 'Compliant' }",
+            "output": "Outdated",
+            "instruction": "Evaluate the minimum version condition.",
+            "explanation": "2.0 is below the version floor."
+          }
+        ],
+        "challenge": {
+          "prompt": "Set version 2.1 and classify it using the identical version floor test 2.1 with the same branch labels.",
+          "command": "$v = [version]'2.1'; if ($v -lt [version]'2.1') { 'Outdated' } else { 'Compliant' }",
+          "output": "Compliant",
+          "hint": "Use an else branch for equal-to-or-above the floor.",
+          "explanation": "The 'less than' test is false at equality."
+        },
+        "realPractice": "Repeat the version exercise with 1.9, 2.1 and 3.0 on a personal PowerShell session. Verify the intended output for each."
+      },
+      "questions": [
+        {
+          "prompt": "If multiple elseif conditions would be true, which block runs?",
+          "options": [
+            "Only the final block",
+            "The first matching block",
+            "All blocks"
+          ],
+          "answer": 1,
+          "explanation": "The first successful condition is selected."
+        },
+        {
+          "prompt": "Why handle unavailable evidence separately from absence?",
+          "options": [
+            "All errors mean the app is absent",
+            "It forces a reboot",
+            "A failed query does not prove absence"
+          ],
+          "answer": 2,
+          "explanation": "Error and absent are different outcomes."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3
+      ]
+    },
+    {
+      "title": "Foreach loops: inspect each candidate",
+      "goal": "Repeat a defined operation over a collection.",
+      "teaching": [
+        {
+          "heading": "One iteration per item",
+          "paragraphs": [
+            "The foreach statement uses foreach ($item in $collection) { ... }. PowerShell assigns each collection element to the loop variable and executes the body. The number of iterations depends on the collection's contents. Empty collections perform no iterations. Distinguish this language statement from the ForEach-Object pipeline cmdlet; they both apply code to items, but the source and execution model differ.",
+            "For Intune packaging, you might inspect a short list of possible executable paths or multiple application inventory records. Store your observations in records rather than repeatedly printing unstructured messages if you need to compare the outcomes. Never loop through all registry entries and delete matches based only on a broad name pattern."
+          ]
+        },
+        {
+          "heading": "Loop logic must preserve meaning",
+          "paragraphs": [
+            "A foreach loop can use an if statement to evaluate each candidate; continue skips to the next iteration and break exits the loop. Use them only when you understand which scope is affected. Finding one matching file may not be enough if policy requires a particular architecture or version. Loop over a known, limited collection before expanding a query."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Iteration",
+        "items": [
+          {
+            "label": "Item 1",
+            "detail": "Process Alpha"
+          },
+          {
+            "label": "Item 2",
+            "detail": "Process Beta"
+          },
+          {
+            "label": "Item 3",
+            "detail": "Process Gamma"
+          },
+          {
+            "label": "End",
+            "detail": "Continue after loop"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Process a fictional application list.",
+        "steps": [
+          {
+            "command": "$apps = @('Alpha','Beta'); foreach ($app in $apps) { $app }",
+            "output": "Alpha\nBeta",
+            "instruction": "Print each item in order.",
+            "explanation": "Each item is assigned to $app."
+          },
+          {
+            "command": "foreach ($n in 1,2,3) { if ($n -gt 1) { $n } }",
+            "output": "2\n3",
+            "instruction": "Apply a condition within a loop.",
+            "explanation": "Only items satisfying the condition produce output."
+          }
+        ],
+        "challenge": {
+          "prompt": "Loop over 1,2,3,4 and output values greater than 2.",
+          "command": "foreach ($n in 1,2,3,4) { if ($n -gt 2) { $n } }",
+          "output": "3\n4",
+          "hint": "Use foreach with a named loop variable and an if condition.",
+          "explanation": "Only the two qualifying values are emitted."
+        },
+        "realPractice": "Make two fictional application names and loop over them. Extend the loop to output the name only when it equals an expected name."
+      },
+      "questions": [
+        {
+          "prompt": "How many iterations does foreach perform for an empty array?",
+          "options": [
+            "Forever",
+            "Zero",
+            "One automatically"
+          ],
+          "answer": 1,
+          "explanation": "No elements means no loop body executions."
+        },
+        {
+          "prompt": "What does break do in this simple foreach context?",
+          "options": [
+            "Deletes the collection",
+            "Exits the loop",
+            "Skips just the current iteration"
+          ],
+          "answer": 1,
+          "explanation": "Break leaves the loop."
+        }
+      ],
+      "sourceIndexes": [
+        1
+      ]
+    },
+    {
+      "title": "Bounded while loops and retries",
+      "goal": "Avoid indefinite retry behavior.",
+      "teaching": [
+        {
+          "heading": "A loop driven by a condition",
+          "paragraphs": [
+            "while (condition) { statements } checks the condition before each iteration. If false initially, the body never executes. Use it when the count is not inherently tied to a collection. A simple counter pattern starts at 0 and increments during each loop until the limit. Failure to update the condition's inputs can cause an infinite loop.",
+            "Enterprise wrappers sometimes retry transient operations, but unbounded retries can block an agent or waste resources. Set a maximum attempt count, define which failure is retryable, and preserve final failure evidence after the budget is exhausted. Do not retry destructive actions blindly. A timeout, pending reboot or unknown state may need a distinct response."
+          ]
+        },
+        {
+          "heading": "Model retries before deployment",
+          "paragraphs": [
+            "In a real script, retries may include a controlled delay. Here the lab uses only counters and simulated outcomes and performs no network activity, sleeping, installer launch or registry changes. A while-loop exercise is not an implementation of production retry logic; it demonstrates control flow that you'll adapt with error and return-code handling."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Retry limit = 3",
+        "items": [
+          {
+            "label": "Attempt 1",
+            "detail": "Continue if condition remains true"
+          },
+          {
+            "label": "Attempt 2",
+            "detail": "Continue if necessary"
+          },
+          {
+            "label": "Attempt 3",
+            "detail": "Last allowed attempt"
+          },
+          {
+            "label": "Stop",
+            "detail": "Report final outcome"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Practice a bounded counter.",
+        "steps": [
+          {
+            "command": "$i = 0; while ($i -lt 3) { $i; $i++ }",
+            "output": "0\n1\n2",
+            "instruction": "Run a loop with three iterations.",
+            "explanation": "The counter increments after each output."
+          },
+          {
+            "command": "$i = 3; while ($i -lt 3) { $i; $i++ }",
+            "output": "[no output]",
+            "instruction": "Start with a condition already false.",
+            "explanation": "The body never runs."
+          }
+        ],
+        "challenge": {
+          "prompt": "Output 1,2,3 using a while loop that starts at 1 and increments until it reaches 4.",
+          "command": "$i = 1; while ($i -lt 4) { $i; $i++ }",
+          "output": "1\n2\n3",
+          "hint": "Start at 1 and use -lt 4; increment each time.",
+          "explanation": "The limit excludes 4 and terminates the loop."
+        },
+        "realPractice": "Use the same bounded counters on a personal PowerShell session. Do not test retry logic against a real installer or production endpoint."
+      },
+      "questions": [
+        {
+          "prompt": "When does while evaluate its condition?",
+          "options": [
+            "Before executing each iteration",
+            "Only after every ten iterations",
+            "Never"
+          ],
+          "answer": 0,
+          "explanation": "while checks before entering the body."
+        },
+        {
+          "prompt": "What is the safest retry policy for an automation wrapper?",
+          "options": [
+            "Bounded attempts with defined retryable failures and final reporting",
+            "Retry every error forever",
+            "Rerun without recording outcomes"
+          ],
+          "answer": 0,
+          "explanation": "Bounded retries make failure handling predictable."
+        }
+      ],
+      "sourceIndexes": [
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "What syntax surrounds an if condition?",
+      "options": [
+        "Square brackets alone",
+        "Parentheses",
+        "Quotation marks alone"
+      ],
+      "answer": 1,
+      "explanation": "Condition uses parentheses."
+    },
+    {
+      "prompt": "What does else represent?",
+      "options": [
+        "A command alias",
+        "An application registry key",
+        "A fallback if prior tests fail"
+      ],
+      "answer": 2,
+      "explanation": "Else runs when no preceding branch passes."
+    },
+    {
+      "prompt": "Which loop naturally inspects every element of a collection?",
+      "options": [
+        "Get-Help",
+        "foreach",
+        "Get-Member"
+      ],
+      "answer": 1,
+      "explanation": "foreach iterates items."
+    },
+    {
+      "prompt": "How can a while counter avoid running forever?",
+      "options": [
+        "Remove the condition",
+        "Avoid increments",
+        "Update its condition variable and set a finite limit"
+      ],
+      "answer": 2,
+      "explanation": "Finite progress and limits prevent infinite loops."
+    },
+    {
+      "prompt": "What should happen when an installation state query fails?",
+      "options": [
+        "Always report compliant",
+        "Always report absent",
+        "Report or handle unavailable evidence distinctly"
+      ],
+      "answer": 2,
+      "explanation": "A query error is not an installation fact."
+    }
+  ]
+}

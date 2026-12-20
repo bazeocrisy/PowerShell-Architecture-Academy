@@ -1,0 +1,359 @@
+{
+  "number": 7,
+  "title": "The object pipeline: filter, sort and select",
+  "summary": "Compose read-only investigations by passing objects between commands.",
+  "minutes": 50,
+  "sources": [
+    {
+      "title": "Pipelines",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pipelines",
+      "note": "Object flow and parameter binding."
+    },
+    {
+      "title": "Where-Object",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/where-object",
+      "note": "Filter objects by conditions."
+    },
+    {
+      "title": "Discover PowerShell",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/discover-powershell",
+      "note": "Use object pipeline commands."
+    },
+    {
+      "title": "Sort-Object",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/sort-object?view=powershell-5.1",
+      "note": "Sort values and properties"
+    },
+    {
+      "title": "Select-Object",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/select-object?view=powershell-5.1",
+      "note": "Select and expand properties, choose first or last items"
+    }
+  ],
+  "sections": [
+    {
+      "title": "How a pipeline passes objects",
+      "goal": "Read a chain from left to right.",
+      "teaching": [
+        {
+          "heading": "One command feeds another",
+          "paragraphs": [
+            "The pipe character | passes success output from the command on its left to the command on its right. In PowerShell this often means objects, not merely text. Commands that accept pipeline input can receive each object or a bound property. For example, Get-Service | Select-Object Name,Status produces smaller records with two chosen properties. The original service objects flow into the selector.",
+            "Pipeline compatibility depends on the receiving cmdlet's declared parameters. Some parameters accept values from the pipeline by object type or property name; not all commands accept this input. Get-Help -Full and parameter metadata clarify this. A native executable commonly receives text rather than PowerShell object structure."
+          ]
+        },
+        {
+          "heading": "Keep formatting at the end",
+          "paragraphs": [
+            "Format-Table prepares formatting instructions for display; do not feed its output to a cmdlet expecting service objects. Select-Object creates objects with selected properties, which remain useful for further piping. Filtering before expensive processing can reduce the amount of work. When a source supports native filters, using them is often preferable to retrieving everything."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Pipeline flow",
+        "items": [
+          {
+            "label": "Get-Service",
+            "detail": "Source of objects"
+          },
+          {
+            "label": "|",
+            "detail": "Pass success output"
+          },
+          {
+            "label": "Select-Object Name,Status",
+            "detail": "Project properties"
+          },
+          {
+            "label": "Result",
+            "detail": "Structured smaller records"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read a fictional inventory using pipeline projection.",
+        "steps": [
+          {
+            "command": "Get-Service -Name Spooler | Select-Object Name,Status",
+            "output": "Name    Status\n----    ------\nSpooler Running",
+            "instruction": "Select just Name and Status.",
+            "explanation": "Both fields remain structured properties."
+          },
+          {
+            "command": "Get-Process -Name explorer | Select-Object ProcessName,Id",
+            "output": "ProcessName Id\n----------- --\nexplorer    4296",
+            "instruction": "Extract the name and process ID.",
+            "explanation": "A process ID changes between sessions."
+          }
+        ],
+        "challenge": {
+          "prompt": "Retrieve Windows Update service wuauserv and select its Name and Status.",
+          "command": "Get-Service -Name wuauserv | Select-Object Name,Status",
+          "output": "Name     Status\n----     ------\nwuauserv Stopped",
+          "hint": "Use the pipe followed by Select-Object.",
+          "explanation": "The record contains the requested service properties."
+        },
+        "realPractice": "Run the Spooler example locally on a personal Windows machine when present, then inspect the projected output with Get-Member."
+      },
+      "questions": [
+        {
+          "prompt": "What does | commonly transmit between native PowerShell cmdlets?",
+          "options": [
+            "Objects on the success output stream",
+            "Only formatted screen text",
+            "A registry hive"
+          ],
+          "answer": 0,
+          "explanation": "The pipeline moves output objects."
+        },
+        {
+          "prompt": "Why not pipe Format-Table output into object processing?",
+          "options": [
+            "It deletes every record",
+            "It converts commands to aliases",
+            "It produces display-format instructions, not original records"
+          ],
+          "answer": 2,
+          "explanation": "Format only at the display stage."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "title": "Filter with Where-Object",
+      "goal": "Create predicates based on properties.",
+      "teaching": [
+        {
+          "heading": "The current object and a Boolean predicate",
+          "paragraphs": [
+            "Where-Object decides whether to keep each incoming object. In Get-Service | Where-Object { $_.Status -eq 'Running' }, the braces contain a script block and $_ refers to the current pipeline item. PowerShell checks its Status property against Running and sends matching objects onward. Curly braces enclose code, not a string argument. The simplified syntax Where-Object Status -eq Running expresses a simple property comparison.",
+            "A filter selects records; it does not change them. A command like Where-Object -FilterScript { $_.Name -like 'Contoso*' } can select candidate installation records for inspection. This is not a full detection criterion. A vendor name may match unintended products, and more specific version, product or architecture evidence may be needed."
+          ]
+        },
+        {
+          "heading": "Validate the boundaries",
+          "paragraphs": [
+            "Filter for known expected matches and known nonmatches. Compare output to the original collection and inspect Count when appropriate. The pipeline may return zero, one or many matches. No matching object is not necessarily a runtime error; investigate the source and query logic before reporting the software absent."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Filter gate",
+        "items": [
+          {
+            "label": "Item A: Running",
+            "detail": "Predicate true → pass"
+          },
+          {
+            "label": "Item B: Stopped",
+            "detail": "Predicate false → discard"
+          },
+          {
+            "label": "Item C: Running",
+            "detail": "Predicate true → pass"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Apply conditions to an explicit mock dataset.",
+        "steps": [
+          {
+            "command": "1,2,3,4 | Where-Object { $_ -gt 2 }",
+            "output": "3\n4",
+            "instruction": "Pass numbers greater than two.",
+            "explanation": "The current element is evaluated once per incoming item."
+          },
+          {
+            "command": "Get-Service -Name Spooler,wuauserv | Where-Object { $_.Status -eq 'Running' } | Select-Object Name",
+            "output": "Name\n----\nSpooler",
+            "instruction": "Filter service records to running services.",
+            "explanation": "Status is a property; matching services vary by machine."
+          }
+        ],
+        "challenge": {
+          "prompt": "Filter the numbers 2,4,6,8 to values greater than 5.",
+          "command": "2,4,6,8 | Where-Object { $_ -gt 5 }",
+          "output": "6\n8",
+          "hint": "The current number is $_; use -gt.",
+          "explanation": "Only 6 and 8 satisfy the predicate."
+        },
+        "realPractice": "Use a numeric array for deterministic practice; then inspect service status in your personal Windows session without modifying services."
+      },
+      "questions": [
+        {
+          "prompt": "What does $_ mean in the filter script block?",
+          "options": [
+            "The entire Windows directory",
+            "A command's alias",
+            "The current pipeline item"
+          ],
+          "answer": 2,
+          "explanation": "It represents the incoming item."
+        },
+        {
+          "prompt": "Does Where-Object stop a service when the condition is false?",
+          "options": [
+            "Yes, it stops the service",
+            "It deletes the service's registry key",
+            "No, it excludes the object from downstream output"
+          ],
+          "answer": 2,
+          "explanation": "Filtering is not service control."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Sort and select meaningful evidence",
+      "goal": "Order results and pick needed records or properties.",
+      "teaching": [
+        {
+          "heading": "Sorting and projection",
+          "paragraphs": [
+            "Sort-Object orders records by a value or named property. For a numeric array, 7,2,9 | Sort-Object -Descending yields 9,7,2. For object records, -Property Version picks the comparison key. Version text may sort lexically, so validate numeric version strings before treating them as [version] objects. Select-Object can select properties or a subset with -First or -Last. Order matters: sorting then selecting the first record differs from selecting first then sorting.",
+            "Select-Object -ExpandProperty can emit the values of a property, not a record containing that property. This is useful when a downstream command expects simple strings or numbers. If you need multiple properties, keep an ordinary projection. Use Format-Table only after the data operations are complete."
+          ]
+        },
+        {
+          "heading": "Build a defensible report",
+          "paragraphs": [
+            "An inventory should explain why each row appears. A record filtered as running is not necessarily a healthy application. A highest version among uninstall records is not necessarily the version actually used. Sorting and projection help organize evidence, but business logic determines the detection criterion."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Order matters",
+        "items": [
+          {
+            "label": "All records",
+            "detail": "Unsorted evidence"
+          },
+          {
+            "label": "Where-Object",
+            "detail": "Filter only relevant rows"
+          },
+          {
+            "label": "Sort-Object",
+            "detail": "Order candidates"
+          },
+          {
+            "label": "Select-Object",
+            "detail": "Choose necessary fields or top record"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Sort sample data and choose a top result.",
+        "steps": [
+          {
+            "command": "7,2,9 | Sort-Object -Descending",
+            "output": "9\n7\n2",
+            "instruction": "Sort numbers largest first.",
+            "explanation": "Numeric values sort numerically."
+          },
+          {
+            "command": "7,2,9 | Sort-Object -Descending | Select-Object -First 1",
+            "output": "9",
+            "instruction": "Select after sorting.",
+            "explanation": "Sorting precedes selection, so the largest item is chosen."
+          }
+        ],
+        "challenge": {
+          "prompt": "Sort 9,4,2 ascending and select the first item.",
+          "command": "9,4,2 | Sort-Object | Select-Object -First 1",
+          "output": "2",
+          "hint": "Default sort ascending; apply Select-Object last.",
+          "explanation": "Selecting before sorting would pick 9 instead."
+        },
+        "realPractice": "Use the same numeric sample, then compare the order of Get-Service | Sort-Object Name | Select-Object -First 5 Name on a personal Windows device."
+      },
+      "questions": [
+        {
+          "prompt": "How do you reliably find the largest number in a collection using sort and selection?",
+          "options": [
+            "Sort descending, then select first",
+            "Select first, then sort descending",
+            "Format-Table then filter"
+          ],
+          "answer": 0,
+          "explanation": "Operations follow their order in the pipeline."
+        },
+        {
+          "prompt": "Why can string version ordering be wrong?",
+          "options": [
+            "Text order differs from numeric version-component order",
+            "Sort-Object installs updates",
+            "Versions cannot be represented in objects"
+          ],
+          "answer": 0,
+          "explanation": "Use validated version-aware comparison."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which character forms a pipeline?",
+      "options": [
+        "=",
+        "|",
+        ";"
+      ],
+      "answer": 1,
+      "explanation": "The pipe passes success output."
+    },
+    {
+      "prompt": "Which command reduces records based on a condition?",
+      "options": [
+        "Where-Object",
+        "Select-Object -First 1 (always)",
+        "Get-Command"
+      ],
+      "answer": 0,
+      "explanation": "Where-Object selects based on predicates."
+    },
+    {
+      "prompt": "Where should Format-Table usually appear?",
+      "options": [
+        "Inside a variable name",
+        "After object processing",
+        "Before Where-Object"
+      ],
+      "answer": 1,
+      "explanation": "It creates display formatting."
+    },
+    {
+      "prompt": "What does Sort-Object -Descending do on numbers?",
+      "options": [
+        "Orders larger numbers before smaller ones",
+        "Deletes numbers",
+        "Converts numbers to file names"
+      ],
+      "answer": 0,
+      "explanation": "It orders descending."
+    },
+    {
+      "prompt": "What does Select-Object Name,Status produce?",
+      "options": [
+        "Records with the specified properties",
+        "An installer log automatically",
+        "A service state change"
+      ],
+      "answer": 0,
+      "explanation": "Projection creates structured selected properties."
+    }
+  ]
+}

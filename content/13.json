@@ -1,0 +1,362 @@
+{
+  "number": 13,
+  "title": "x86, x64, ARM64 and WOW64",
+  "summary": "Distinguish hardware instruction sets and process bitness; choose architecture-compatible installers.",
+  "minutes": 45,
+  "sources": [
+    {
+      "title": "Windows on Arm emulation",
+      "url": "https://learn.microsoft.com/en-us/windows/arm/apps-on-arm-x86-emulation",
+      "note": "Native and emulated application architecture."
+    },
+    {
+      "title": "Environment.Is64BitOperatingSystem",
+      "url": "https://learn.microsoft.com/en-us/dotnet/api/system.environment.is64bitoperatingsystem?view=netframework-4.8",
+      "note": "Read the operating-system bitness."
+    },
+    {
+      "title": "Environment.Is64BitProcess",
+      "url": "https://learn.microsoft.com/en-us/dotnet/api/system.environment.is64bitprocess",
+      "note": "Read the current process bitness."
+    },
+    {
+      "title": "File system redirector",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/winprog64/file-system-redirector",
+      "note": "System32, SysWOW64 and the Sysnative alias."
+    },
+    {
+      "title": "Win32 app management",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/win32",
+      "note": "Architecture, silent installation and deployment considerations."
+    }
+  ],
+  "sections": [
+    {
+      "title": "The meaning of architecture",
+      "goal": "Explain x86, x64 and ARM64 without equating architecture to Windows edition.",
+      "teaching": [
+        {
+          "heading": "Processor instruction sets and bitness",
+          "paragraphs": [
+            "CPU architecture describes the instruction set a processor executes. In the Windows context, x86 usually refers to 32-bit Intel-compatible instructions. x64 refers to 64-bit x86-compatible instructions, also called AMD64. ARM64 uses a different 64-bit instruction set. Both ARM64 and x64 are 64-bit, but native executable files compiled for one are not interchangeable with the other.",
+            "Windows on x64 can run many x86 applications through WOW64, a compatibility layer. Windows 11 on ARM can emulate x86 and x64 user-mode applications; native ARM64 binaries avoid that emulation. Driver compatibility is a stricter issue, and emulation support for apps does not establish that an x64 driver can load on ARM64. Always consult the vendor support matrix."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "Architecture affects installation paths, registry access, built-in library paths and installer eligibility. It is possible for a device to be x64 while your current PowerShell process is x86. The architecture of a machine, the architecture of the shell and the architecture of the application are separate facts. Record them independently."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: The meaning of architecture",
+        "items": [
+          {
+            "label": "x86",
+            "detail": "32-bit Intel-compatible"
+          },
+          {
+            "label": "x64 / AMD64",
+            "detail": "64-bit x86-compatible"
+          },
+          {
+            "label": "ARM64",
+            "detail": "Different 64-bit instruction set"
+          },
+          {
+            "label": "WOW64 / emulation",
+            "detail": "Compatibility for supported programs"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Inspect OS and process bitness on a fictional x64 endpoint.",
+        "steps": [
+          {
+            "command": "[Environment]::Is64BitOperatingSystem",
+            "output": "True",
+            "instruction": "Ask .NET whether Windows is 64-bit.",
+            "explanation": "This static Boolean property identifies OS bitness, not the exact CPU instruction set."
+          },
+          {
+            "command": "$env:PROCESSOR_ARCHITECTURE",
+            "output": "AMD64",
+            "instruction": "Inspect the architecture environment variable for this shell.",
+            "explanation": "The variable is contextual; a 32-bit shell can show x86 on a 64-bit OS."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the current shell bitness as a Boolean.",
+          "command": "[Environment]::Is64BitProcess",
+          "output": "True",
+          "hint": "Use Is64BitProcess, not Is64BitOperatingSystem.",
+          "explanation": "The current shell in this scenario is 64-bit."
+        },
+        "realPractice": "Run all three commands in a personal Windows VM and write down the OS versus process evidence."
+      },
+      "questions": [
+        {
+          "prompt": "Are x64 and ARM64 the same native instruction set?",
+          "options": [
+            "Only on Windows Pro",
+            "Yes",
+            "No"
+          ],
+          "answer": 2,
+          "explanation": "They are both 64-bit but use different native instructions."
+        },
+        {
+          "prompt": "What does Is64BitOperatingSystem True establish?",
+          "options": [
+            "The OS is 64-bit",
+            "Every app is 64-bit",
+            "It must be x64 rather than ARM64"
+          ],
+          "answer": 0,
+          "explanation": "Bitness alone does not identify instruction set."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Recognize a WOW64 shell",
+      "goal": "Interpret mixed 32-bit process and 64-bit OS evidence.",
+      "teaching": [
+        {
+          "heading": "A process can differ from its host",
+          "paragraphs": [
+            "WOW64 supports many 32-bit Windows applications on a 64-bit installation. It maintains separate views for certain files and registry branches so that components of different architectures can coexist. These behavior differences are not corruption; they are intentional compatibility mechanisms. They become deployment bugs when a script assumes its own view is the only view.",
+            "Imagine a 32-bit PowerShell process running on an x64 endpoint. The OS bitness property is True, the process bitness property is False and PROCESSOR_ARCHITECTURE can report x86. PROCESSOR_ARCHITEW6432 may expose the underlying native architecture in this WOW64 context, but can be absent in other contexts. For rigorous support across architectures, use documented platform APIs and validate the actual execution environment."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "When documenting a package, state whether the installer targets x86, x64 or ARM64, whether the vendor supports emulation, and which process bitness is needed for detection. Do not assume x86 apps fail on x64 or that 64-bit apps can run on any 64-bit operating system. Use independent facts and test on each supported architecture."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Recognize a WOW64 shell",
+        "items": [
+          {
+            "label": "Native OS",
+            "detail": "x64 / 64-bit"
+          },
+          {
+            "label": "Current process",
+            "detail": "x86 / 32-bit"
+          },
+          {
+            "label": "Compatibility",
+            "detail": "WOW64"
+          },
+          {
+            "label": "Consequences",
+            "detail": "File and registry views can differ"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The exercise switches to a fictional 32-bit PowerShell session on x64 Windows.",
+        "steps": [
+          {
+            "command": "[Environment]::Is64BitOperatingSystem",
+            "output": "True",
+            "instruction": "Establish OS bitness.",
+            "explanation": "The native OS remains 64-bit."
+          },
+          {
+            "command": "[Environment]::Is64BitProcess",
+            "output": "False",
+            "instruction": "Establish shell bitness.",
+            "explanation": "This session uses a 32-bit process."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the underlying native architecture variable in this WOW64 scenario.",
+          "command": "$env:PROCESSOR_ARCHITEW6432",
+          "output": "AMD64",
+          "hint": "The variable ends in ARCHITEW6432.",
+          "explanation": "This fixture is a WOW64 process on AMD64; this variable may be absent elsewhere."
+        },
+        "realPractice": "If available on a personal x64 Windows VM, open 32-bit Windows PowerShell and compare these values to the normal shell; do not change system configuration."
+      },
+      "questions": [
+        {
+          "prompt": "OS True, process False means what?",
+          "options": [
+            "The OS is 32-bit",
+            "The process must be ARM64",
+            "32-bit process on 64-bit OS"
+          ],
+          "answer": 2,
+          "explanation": "The two properties measure different layers."
+        },
+        {
+          "prompt": "Why can app detection differ between these two shells?",
+          "options": [
+            "Selected file and registry views can differ",
+            "User-mode code cannot read registries",
+            "The OS becomes another edition"
+          ],
+          "answer": 0,
+          "explanation": "WOW64 redirects certain lookups."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Architecture as a package requirement",
+      "goal": "Build a reasoned compatibility decision.",
+      "teaching": [
+        {
+          "heading": "Match payload requirements to evidence",
+          "paragraphs": [
+            "The installer filename is not proof of architecture. An EXE may be a bootstrapper that selects architecture-aware components, and some products publish multiple payloads. Read vendor release notes and supported platforms, inspect package metadata where available, and use a known clean test device. Windows 11 x64 emulation on ARM does not guarantee that every product is supported by the vendor.",
+            "Intune Win32 applications provide requirement settings for supported OS architecture. This is the eligibility boundary, distinct from the architecture option for scripted or manual detection. A 32-bit application may be supported on an x64 endpoint; there is no contradiction in allowing x64 devices and checking a 32-bit registry view. Avoid assuming every x86 application must run a 32-bit detection script."
+          ]
+        },
+        {
+          "heading": "Applying this to endpoint troubleshooting",
+          "paragraphs": [
+            "Create a package compatibility matrix with one row per supported target: native OS architecture, supported app binary, dependencies, intended detection view and pilot result. If an ARM64 endpoint supports an emulated x64 app but its vendor does not support the platform, do not claim it validated. The objective is predictable deployment, not forcing an installer to launch."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Concept map: Architecture as a package requirement",
+        "items": [
+          {
+            "label": "Payload",
+            "detail": "Vendor-supported instruction set"
+          },
+          {
+            "label": "Host",
+            "detail": "Native OS architecture"
+          },
+          {
+            "label": "Requirement",
+            "detail": "Eligibility"
+          },
+          {
+            "label": "Detection",
+            "detail": "Relevant artifact view"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Switch back to a fictional native x64 PowerShell shell. The product explicitly requires x64 Windows in this exercise.",
+        "steps": [
+          {
+            "command": "$env:PROCESSOR_ARCHITECTURE -eq \"AMD64\"",
+            "output": "True",
+            "instruction": "Check the native-shell fixture against AMD64.",
+            "explanation": "In this fixture only, the shell is native x64; do not use this comparison alone in a WOW64 script."
+          },
+          {
+            "command": "[Environment]::Is64BitProcess -and [Environment]::Is64BitOperatingSystem",
+            "output": "True",
+            "instruction": "Check both bitness facts.",
+            "explanation": "Both conditions must be true, but this alone cannot distinguish x64 from ARM64."
+          }
+        ],
+        "challenge": {
+          "prompt": "In the native-shell fixture, test whether the architecture variable equals ARM64.",
+          "command": "$env:PROCESSOR_ARCHITECTURE -eq \"ARM64\"",
+          "output": "False",
+          "hint": "Use -eq and the ARM64 string.",
+          "explanation": "This result is contextual evidence; broader architecture detection requires validation."
+        },
+        "realPractice": "Draft a compatibility matrix for a fictional vendor package; do not download or install anything for this activity."
+      },
+      "questions": [
+        {
+          "prompt": "What does a vendor x64-only driver imply for ARM64?",
+          "options": [
+            "Do not assume app emulation supports the driver",
+            "Registry view makes all drivers compatible",
+            "Always compatible"
+          ],
+          "answer": 0,
+          "explanation": "Native driver support needs explicit validation."
+        },
+        {
+          "prompt": "Which Intune rule decides if a device can install?",
+          "options": [
+            "Uninstall command",
+            "Requirement rule",
+            "Detection output alone"
+          ],
+          "answer": 1,
+          "explanation": "Requirements define eligible devices."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which architecture is commonly called AMD64?",
+      "options": [
+        "x64",
+        "ARM64",
+        "x86"
+      ],
+      "answer": 0,
+      "explanation": "AMD64 identifies the x64 instruction set."
+    },
+    {
+      "prompt": "What architecture may a WOW64 x64 host process report in its environment?",
+      "options": [
+        "x86",
+        "Always AMD64",
+        "Windows 11 Pro"
+      ],
+      "answer": 0,
+      "explanation": "A 32-bit process may report x86."
+    },
+    {
+      "prompt": "True for both OS and process bitness proves what?",
+      "options": [
+        "Both are 64-bit, not necessarily x64",
+        "Both are ARM64",
+        "The installer is compatible"
+      ],
+      "answer": 0,
+      "explanation": "It establishes bitness only."
+    },
+    {
+      "prompt": "What matters before distributing an emulated app?",
+      "options": [
+        "Filename alone",
+        "Vendor support and pilot validation",
+        "CPU clock speed alone"
+      ],
+      "answer": 1,
+      "explanation": "Compatibility is application-specific."
+    },
+    {
+      "prompt": "What is the purpose of WOW64?",
+      "options": [
+        "Convert any driver architecture",
+        "Change Windows edition",
+        "Support many 32-bit apps on a 64-bit OS"
+      ],
+      "answer": 2,
+      "explanation": "Compatibility layers maintain appropriate views."
+    }
+  ]
+}

@@ -1,0 +1,353 @@
+{
+  "number": 36,
+  "title": "Script signing, hashes and trust",
+  "summary": "Verify package integrity and authenticity and assess execution risk.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "PowerShell signing",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_signing",
+      "note": "Certificate-based script trust."
+    },
+    {
+      "title": "Get-AuthenticodeSignature",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature",
+      "note": "Signature status and signer details."
+    },
+    {
+      "title": "Get-FileHash",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash",
+      "note": "Content digests."
+    },
+    {
+      "title": "Remediations",
+      "url": "https://learn.microsoft.com/intune/device-management/tools/deploy-remediations",
+      "note": "Signature check configuration."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Hash, signature, and source",
+      "goal": "Distinguish integrity, authenticity and trust.",
+      "teaching": [
+        {
+          "heading": "Content identity",
+          "paragraphs": [
+            "A cryptographic hash maps file bytes to a digest. SHA-256 is useful for comparing a package to a known expected digest. A changed byte will normally change the digest. A matching hash is meaningful only when the expected hash comes from an independently trusted source; an attacker who controls the package and posted digest can replace both. Hashing by itself does not identify the author or establish safety."
+          ]
+        },
+        {
+          "heading": "Authenticode",
+          "paragraphs": [
+            "A valid signature establishes cryptographic integrity and a trusted signing chain under relevant policy, subject to certificate validation and timestamps. Inspect the signer and verify that it is the expected publisher. A legitimate signature is not a guarantee of correct or benign functionality. Keep source acquisition, integrity checks, signature checks, code review and controlled execution as separate layers."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Trust chain",
+        "items": [
+          {
+            "label": "Official source",
+            "detail": "Approved distribution"
+          },
+          {
+            "label": "Hash",
+            "detail": "Compare bytes"
+          },
+          {
+            "label": "Signature",
+            "detail": "Signer / integrity / trust"
+          },
+          {
+            "label": "Review",
+            "detail": "Behavior and authorization"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture Example.ps1 has demonstration digest A repeated 64 times.",
+        "steps": [
+          {
+            "command": "(Get-FileHash -LiteralPath C:\\Lab\\Example.ps1 -Algorithm SHA256).Algorithm",
+            "output": "SHA256",
+            "instruction": "Check the digest algorithm.",
+            "explanation": "The algorithm must match the authoritative expected digest."
+          },
+          {
+            "command": "(Get-FileHash -LiteralPath C:\\Lab\\Example.ps1 -Algorithm SHA256).Hash",
+            "output": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "instruction": "Read the synthetic digest.",
+            "explanation": "It is content evidence, not publisher evidence."
+          }
+        ],
+        "challenge": {
+          "prompt": "Compare the fixture digest with an expected digest of 64 A characters.",
+          "command": "(Get-FileHash -LiteralPath C:\\Lab\\Example.ps1 -Algorithm SHA256).Hash -eq (\"A\" * 64)",
+          "output": "True",
+          "hint": "Use -eq with the expected hash.",
+          "explanation": "Match validates only the fixture’s expected bytes."
+        },
+        "realPractice": "Hash a text file you created in a VM, edit one character, hash again. Never assume a matching digest provided by an untrusted party makes code safe."
+      },
+      "questions": [
+        {
+          "prompt": "What establishes a useful hash comparison?",
+          "options": [
+            "The file name alone.",
+            "A matching icon.",
+            "An expected digest obtained from a trusted source."
+          ],
+          "answer": 2,
+          "explanation": "An attacker-controlled expected digest is not a trust anchor."
+        },
+        {
+          "prompt": "What does a hash alone not establish?",
+          "options": [
+            "A fixed digest representation.",
+            "Publisher authenticity.",
+            "Whether two compared digests match."
+          ],
+          "answer": 1,
+          "explanation": "A digest lacks identity proof."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Inspect signature status",
+      "goal": "Read signature metadata and recognize invalid or unsigned code.",
+      "teaching": [
+        {
+          "heading": "Authenticode result object",
+          "paragraphs": [
+            "Get-AuthenticodeSignature returns a signature object. Status may indicate Valid, NotSigned, HashMismatch, NotTrusted or another condition. StatusMessage explains more detail. The SignerCertificate property supplies certificate metadata if present. A script can have a signature block at the end of its text; any content modification after signing can invalidate the signature."
+          ]
+        },
+        {
+          "heading": "Operational verification",
+          "paragraphs": [
+            "Compare signer identity and expected publisher, inspect the result in the policy-relevant environment, and reject unknown or invalid signatures if signed code is required. A timestamp can support validation of a signature created when the signer certificate was valid. Do not install a promising-looking certificate into Trusted Root or Trusted Publishers to make a failing test pass. Use a properly governed code-signing process."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Signature result",
+        "items": [
+          {
+            "label": "Valid",
+            "detail": "Trust and integrity validation passed"
+          },
+          {
+            "label": "NotSigned",
+            "detail": "No signature present"
+          },
+          {
+            "label": "HashMismatch",
+            "detail": "Signed content differs"
+          },
+          {
+            "label": "NotTrusted",
+            "detail": "Trust evaluation failed"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture Signed.ps1 is valid and issued to Lab Publisher; Unsigned.ps1 has no signature.",
+        "steps": [
+          {
+            "command": "(Get-AuthenticodeSignature -FilePath C:\\Lab\\Signed.ps1).Status",
+            "output": "Valid",
+            "instruction": "Inspect the signature state.",
+            "explanation": "Status is necessary but not sufficient: verify expected publisher too."
+          },
+          {
+            "command": "(Get-AuthenticodeSignature -FilePath C:\\Lab\\Signed.ps1).SignerCertificate.Subject",
+            "output": "CN=Lab Publisher",
+            "instruction": "Read the subject.",
+            "explanation": "Compare signer identity with approved publisher evidence."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether Unsigned.ps1 has a valid signature.",
+          "command": "(Get-AuthenticodeSignature -FilePath C:\\Lab\\Unsigned.ps1).Status -eq \"Valid\"",
+          "output": "False",
+          "hint": "Compare status with Valid.",
+          "explanation": "Unsigned code fails this validation condition."
+        },
+        "realPractice": "Inspect your own unsigned script and a known Windows-signed file in a VM without changing trust stores."
+      },
+      "questions": [
+        {
+          "prompt": "What can editing a signed script do?",
+          "options": [
+            "Invalidate its signature.",
+            "Automatically re-sign it.",
+            "Turn it into an MSI."
+          ],
+          "answer": 0,
+          "explanation": "The signature protects signed content integrity."
+        },
+        {
+          "prompt": "Is Valid alone proof a script is approved for your environment?",
+          "options": [
+            "Yes, every valid script is safe.",
+            "Only if the file is small.",
+            "No; confirm expected signer, code and authorization."
+          ],
+          "answer": 2,
+          "explanation": "A valid signature is one trust input."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Release gate for endpoint automation",
+      "goal": "Build a defensible verification sequence before deployment.",
+      "teaching": [
+        {
+          "heading": "Treat scripts as software releases",
+          "paragraphs": [
+            "A production script runs with an identity and can affect many devices. Keep source code under version control; review inputs, paths, exit codes and failure handling. Pin expected package version and validate the acquisition channel. Build and sign approved artifacts after changes, preserve expected hashes and signature metadata, and test the exact final artifact on a disposable endpoint."
+          ]
+        },
+        {
+          "heading": "Trust verification does not run code",
+          "paragraphs": [
+            "A preflight gate should read signatures and hashes before execution. If either mandatory condition fails, stop and obtain a corrected artifact rather than relaxing policy. Intune supports script signature check options for relevant script types. Align with enterprise execution policy and trusted publisher configuration; do not import arbitrary certificates or disable WDAC/App Control. A successful lab verification is not authorization to deploy to a production tenant."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Release gate",
+        "items": [
+          {
+            "label": "Review",
+            "detail": "Approve behavior and source"
+          },
+          {
+            "label": "Verify",
+            "detail": "Match hash and signer"
+          },
+          {
+            "label": "Test",
+            "detail": "Disposable endpoint"
+          },
+          {
+            "label": "Release",
+            "detail": "Authorized exact artifact"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The fixture package has matching hash and valid signature.",
+        "steps": [
+          {
+            "command": "$hashOk = $true; $signatureOk = $false; $hashOk -and $signatureOk",
+            "output": "False",
+            "instruction": "Check a combined gate where one condition fails.",
+            "explanation": "Both conditions are required."
+          },
+          {
+            "command": "$hashOk = $true; $signatureOk = $true; if ($hashOk -and $signatureOk) { \"Preflight passed\" } else { \"Blocked\" }",
+            "output": "Preflight passed",
+            "instruction": "Evaluate the two mandatory conditions.",
+            "explanation": "The gate permits next-stage review; it does not launch anything."
+          }
+        ],
+        "challenge": {
+          "prompt": "Make the hash false and signature true; use the same condition and display Blocked.",
+          "command": "$hashOk = $false; $signatureOk = $true; if ($hashOk -and $signatureOk) { \"Preflight passed\" } else { \"Blocked\" }",
+          "output": "Blocked",
+          "hint": "Use -and, not -or.",
+          "explanation": "A valid signature does not excuse a hash mismatch for a pinned release."
+        },
+        "realPractice": "Create a test manifest with your own fictional version and expected hash. Change a local harmless file and confirm that your read-only verification fails."
+      },
+      "questions": [
+        {
+          "prompt": "What follows a failed mandatory trust check?",
+          "options": [
+            "Ignore the mismatch.",
+            "Stop and obtain the corrected approved artifact.",
+            "Disable enforcement."
+          ],
+          "answer": 1,
+          "explanation": "A failed gate is meaningful evidence."
+        },
+        {
+          "prompt": "What does a passed preflight prove?",
+          "options": [
+            "Specified checks passed; deployment still needs review and authorization.",
+            "Code can safely run everywhere.",
+            "No testing is needed."
+          ],
+          "answer": 0,
+          "explanation": "Trust checks cannot replace testing."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A digest matches a value on the same unknown download page. What is missing?",
+      "options": [
+        "A second download.",
+        "Independent trusted digest provenance.",
+        "An executable icon."
+      ],
+      "answer": 1,
+      "explanation": "Trust must not depend only on the untrusted source."
+    },
+    {
+      "prompt": "What signature property indicates validation result?",
+      "options": [
+        "ExitCode",
+        "HashAlgorithm",
+        "Status"
+      ],
+      "answer": 2,
+      "explanation": "Get-AuthenticodeSignature exposes Status."
+    },
+    {
+      "prompt": "You modify a signed script. What is required?",
+      "options": [
+        "Review, rebuild and sign the final changed artifact under authorized process.",
+        "Keep the old signature unquestioned.",
+        "Add a random certificate."
+      ],
+      "answer": 0,
+      "explanation": "The final bytes must be the approved signed content."
+    },
+    {
+      "prompt": "Which is a correct preflight condition when signature AND pinned hash are mandatory?",
+      "options": [
+        "$hashOk -or $signatureOk",
+        "$hashOk = $true",
+        "$hashOk -and $signatureOk"
+      ],
+      "answer": 2,
+      "explanation": "AND requires both checks."
+    },
+    {
+      "prompt": "Should you trust an unfamiliar valid signer automatically?",
+      "options": [
+        "Yes.",
+        "No; compare with approved publisher and review code.",
+        "Only if signed today."
+      ],
+      "answer": 1,
+      "explanation": "Signature validity is not authorization."
+    }
+  ]
+}

@@ -1,0 +1,352 @@
+{
+  "number": 37,
+  "title": "Debugging PowerShell scripts",
+  "summary": "Isolate failures with minimal reproductions, diagnostic streams, breakpoints and version assertions.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "PowerShell debuggers",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_debuggers",
+      "note": "Breakpoint and stepping workflow."
+    },
+    {
+      "title": "Set-PSBreakpoint",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/set-psbreakpoint",
+      "note": "Line, command and variable breakpoints."
+    },
+    {
+      "title": "Write-Debug",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/write-debug",
+      "note": "Optional debug stream."
+    },
+    {
+      "title": "Common parameters",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_commonparameters",
+      "note": "Verbose and Debug switches."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Reproduce and find the first divergence",
+      "goal": "Separate syntax, runtime and logic failures.",
+      "teaching": [
+        {
+          "heading": "Three bug classes",
+          "paragraphs": [
+            "A parser error prevents execution of malformed script syntax. A runtime error occurs while executing valid syntax, such as a missing file. A logic error produces a syntactically valid result that is wrong, for example comparing versions as text instead of version numbers. Begin with a minimal reproduction and known expected input and output. Record engine version, process bitness, identity and target path before speculating."
+          ]
+        },
+        {
+          "heading": "Version comparisons are an ideal example",
+          "paragraphs": [
+            "Strings compare lexically rather than by version components: a string beginning with 2.10 can sort before 2.9. Casting both valid version strings to [version] compares numeric components. Invalid or vendor-specific version formats may fail conversion; handle missing or unparseable values explicitly. A wrong comparison can make a detection script falsely accept an old version or repeatedly reinstall an already compliant application."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Debug sequence",
+        "items": [
+          {
+            "label": "Reproduce",
+            "detail": "Small input and expected result"
+          },
+          {
+            "label": "Observe",
+            "detail": "Actual value and type"
+          },
+          {
+            "label": "Compare",
+            "detail": "Identify first divergence"
+          },
+          {
+            "label": "Fix and retest",
+            "detail": "Both compliant and noncompliant"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "The fixture compares version strings.",
+        "steps": [
+          {
+            "command": "\"2.10\" -gt \"2.9\"",
+            "output": "False",
+            "instruction": "Compare plain string values.",
+            "explanation": "Lexical comparison does not reflect semantic version components."
+          },
+          {
+            "command": "[version]\"2.10\" -gt [version]\"2.9\"",
+            "output": "True",
+            "instruction": "Repeat as Version values.",
+            "explanation": "Numeric version components make 2.10 newer."
+          }
+        ],
+        "challenge": {
+          "prompt": "Compare 3.1.2 against minimum 3.1.10 using [version] and -ge.",
+          "command": "[version]\"3.1.2\" -ge [version]\"3.1.10\"",
+          "output": "False",
+          "hint": "Cast both sides to [version].",
+          "explanation": "Patch component 2 is less than 10."
+        },
+        "realPractice": "In a VM notebook, make a table of three valid and one invalid version inputs. Test explicit conversion and exception handling without real installations."
+      },
+      "questions": [
+        {
+          "prompt": "A script runs but compares version order incorrectly. What kind of bug is this?",
+          "options": [
+            "Parser error.",
+            "Hardware failure.",
+            "Logic error."
+          ],
+          "answer": 2,
+          "explanation": "The code executes but gives a wrong answer."
+        },
+        {
+          "prompt": "How should valid dotted numerical versions be compared?",
+          "options": [
+            "Compare first character only.",
+            "Use [version] values.",
+            "Compare string length."
+          ],
+          "answer": 1,
+          "explanation": "Version values use numeric components."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3
+      ]
+    },
+    {
+      "title": "Diagnostic output without polluting results",
+      "goal": "Trace decisions with optional streams and separate logs.",
+      "teaching": [
+        {
+          "heading": "Verbose vs data",
+          "paragraphs": [
+            "Write-Verbose is intended for operational details and usually stays silent unless enabled. Write-Debug targets debugging details and depends on debug preference or supported -Debug parameter. Write-Output returns actual pipeline data. A function emitting both a status message and a Boolean on the success stream may return multiple objects, making a caller’s condition misleading."
+          ]
+        },
+        {
+          "heading": "Observe inputs close to the decision",
+          "paragraphs": [
+            "Inspect variable types and values before a comparison. Use a concise diagnostic line containing target version and observed version, not sensitive arguments. In functions, [CmdletBinding()] enables common parameters such as -Verbose. Debug preference can affect interactivity; unattended scripts must not pause waiting for a debug prompt. Log diagnostics safely when running in automation rather than relying on an interactive console."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Output roles",
+        "items": [
+          {
+            "label": "Success stream",
+            "detail": "Returned value"
+          },
+          {
+            "label": "Verbose stream",
+            "detail": "Optional operational trace"
+          },
+          {
+            "label": "Debug stream",
+            "detail": "Development diagnostics"
+          },
+          {
+            "label": "File log",
+            "detail": "Unattended durable evidence"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "A function returns one Boolean and a verbose diagnostic.",
+        "steps": [
+          {
+            "command": "function Test-Lab { [CmdletBinding()] param(); Write-Verbose \"Comparing\"; $true }; Test-Lab",
+            "output": "True",
+            "instruction": "Run without -Verbose.",
+            "explanation": "The returned value is a Boolean."
+          },
+          {
+            "command": "Test-Lab -Verbose",
+            "output": "VERBOSE: Comparing\nTrue",
+            "instruction": "Enable optional operation trace.",
+            "explanation": "The diagnostic is separate from the Boolean result."
+          }
+        ],
+        "challenge": {
+          "prompt": "Capture Test-Lab -Verbose in $result and display its type name.",
+          "command": "$result = Test-Lab -Verbose; $result.GetType().Name",
+          "output": "VERBOSE: Comparing\nBoolean",
+          "hint": "Assign the function result and inspect GetType().Name.",
+          "explanation": "The verbose diagnostic does not become success-stream data."
+        },
+        "realPractice": "Create a harmless test function in a disposable PowerShell session and compare Write-Output, Write-Verbose and Write-Debug behavior."
+      },
+      "questions": [
+        {
+          "prompt": "Which command is best for optional operational diagnostics?",
+          "options": [
+            "Write-Verbose",
+            "Write-Output for every message",
+            "exit"
+          ],
+          "answer": 0,
+          "explanation": "Verbose uses a dedicated stream."
+        },
+        {
+          "prompt": "Why prevent interactive debug prompts in deployment?",
+          "options": [
+            "Debug always changes the registry.",
+            "Debug deletes logs.",
+            "Unattended processes can hang."
+          ],
+          "answer": 2,
+          "explanation": "Automation has no human to respond."
+        }
+      ],
+      "sourceIndexes": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Breakpoints and regression tests",
+      "goal": "Pause at a meaningful point, inspect variables and verify repaired behavior.",
+      "teaching": [
+        {
+          "heading": "Breakpoint mechanics",
+          "paragraphs": [
+            "A debugger can pause code at a selected line, command invocation or variable access. Set-PSBreakpoint supports these forms. Inspect relevant variables in a halted session, step over a call to run it without entering the body, or step into a function to investigate. Continue resumes execution. Remove breakpoints when done. Debug only your own disposable test scripts; never leave an interactive breakpoint in a deployment wrapper."
+          ]
+        },
+        {
+          "heading": "Regression mindset",
+          "paragraphs": [
+            "After fixing a comparison, verify the installation evidence across valid cases: equal minimum, below minimum, greater than minimum and missing/unparseable. Make expected values explicit and test both branches. Debugging is not complete when one happy path succeeds. For a negative case, ensure intentional failure or not-detected status is distinct from a script crash. Keep the minimal tests alongside source for the next revision."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Testing matrix",
+        "items": [
+          {
+            "label": "Equal",
+            "detail": "Detected"
+          },
+          {
+            "label": "Below",
+            "detail": "Not detected"
+          },
+          {
+            "label": "Above",
+            "detail": "Detected"
+          },
+          {
+            "label": "Missing/invalid",
+            "detail": "Explicit unknown or not detected"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Fixture script C:\\Lab\\Compare.ps1 contains the comparison on line 3.",
+        "steps": [
+          {
+            "command": "Set-PSBreakpoint -Script C:\\Lab\\Compare.ps1 -Line 3",
+            "output": "ID Script                         Line\n0  C:\\Lab\\Compare.ps1              3",
+            "instruction": "Set a line breakpoint without launching the script.",
+            "explanation": "Debugger will pause when that line executes in the target script."
+          },
+          {
+            "command": "Get-PSBreakpoint | Select-Object Id,Enabled",
+            "output": "Id Enabled\n0  True",
+            "instruction": "Inspect the enabled breakpoint.",
+            "explanation": "The current shell contains one breakpoint."
+          }
+        ],
+        "challenge": {
+          "prompt": "Remove breakpoint ID zero and count the remaining breakpoints.",
+          "command": "Remove-PSBreakpoint -Id 0; @(Get-PSBreakpoint).Count",
+          "output": "0",
+          "hint": "Use the ID from the fixture and count the array.",
+          "explanation": "Cleanup removes the development breakpoint."
+        },
+        "realPractice": "Create a three-line script in your VM with two version variables and a comparison. Set a breakpoint on the comparison, run it, inspect variables, continue and remove the breakpoint."
+      },
+      "questions": [
+        {
+          "prompt": "What is a breakpoint useful for?",
+          "options": [
+            "Automatically fixing all errors.",
+            "Pausing at a controlled point to inspect execution state.",
+            "Changing execution policy."
+          ],
+          "answer": 1,
+          "explanation": "A breakpoint allows inspection before the next statement."
+        },
+        {
+          "prompt": "Which test set is strongest for a minimum version?",
+          "options": [
+            "Only equal.",
+            "Only latest version.",
+            "Below, equal, above and missing/invalid."
+          ],
+          "answer": 2,
+          "explanation": "Boundary and failure cases reveal regressions."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A missing brace is what class of problem?",
+      "options": [
+        "Successful detection.",
+        "Parser/syntax error.",
+        "Native return code."
+      ],
+      "answer": 1,
+      "explanation": "Malformed syntax prevents normal parsing."
+    },
+    {
+      "prompt": "Which comparison is correct for valid numeric versions?",
+      "options": [
+        "\"2.10\" -gt \"2.9\"",
+        "Both always correct.",
+        "[version]\"2.10\" -gt [version]\"2.9\""
+      ],
+      "answer": 2,
+      "explanation": "Numeric components preserve version order."
+    },
+    {
+      "prompt": "Why separate verbose messages from data?",
+      "options": [
+        "So callers receive predictable results.",
+        "To suppress all failures.",
+        "To allow registry writes."
+      ],
+      "answer": 0,
+      "explanation": "Extra success-stream objects can change caller behavior."
+    },
+    {
+      "prompt": "Which command inspects existing breakpoints?",
+      "options": [
+        "Get-FileHash",
+        "Start-Transcript",
+        "Get-PSBreakpoint"
+      ],
+      "answer": 2,
+      "explanation": "The debugger lists configured breakpoints."
+    },
+    {
+      "prompt": "When can you conclude the fix is ready for controlled testing?",
+      "options": [
+        "After one success.",
+        "After regression tests cover representative success and failure paths.",
+        "After disabling verbose."
+      ],
+      "answer": 1,
+      "explanation": "Repeatable tests reveal unintended behavior."
+    }
+  ]
+}

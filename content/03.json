@@ -1,0 +1,364 @@
+{
+  "number": 3,
+  "title": "Discover commands and read help",
+  "summary": "Use Get-Command, Get-Help and command metadata to independently learn unfamiliar PowerShell.",
+  "minutes": 50,
+  "sources": [
+    {
+      "title": "Get-Command",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/get-command",
+      "note": "Metadata, name filters and syntax."
+    },
+    {
+      "title": "Get-Help",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/get-help",
+      "note": "Help content and examples."
+    },
+    {
+      "title": "Command syntax",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_command_syntax",
+      "note": "How to read parameter sets and syntax."
+    },
+    {
+      "title": "Discover PowerShell",
+      "url": "https://learn.microsoft.com/en-us/powershell/scripting/discover-powershell",
+      "note": "Practical discovery workflow."
+    },
+    {
+      "title": "Test-Path",
+      "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/test-path?view=powershell-5.1",
+      "note": "Existence, LiteralPath and PathType"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Find the command you actually need",
+      "goal": "Search by intent using wildcards.",
+      "teaching": [
+        {
+          "heading": "Build your search vocabulary",
+          "paragraphs": [
+            "A reliable engineer starts with the desired outcome: do I want to test existence, read values, or change something? For a path check, Get-Command -Noun Path discovers Path-related commands. A wildcard in a name means any number of characters, so Get-Command *Path* is broader. -CommandType Cmdlet restricts the result to cmdlets.",
+            "Discovery is session-dependent. A module may not be installed, a command may be hidden by an alias or PowerShell may use a different runtime than your deployment host. Get-Command -Name SomeCommand -All can reveal multiple matches; -Syntax prints parameter-set syntax rather than command metadata."
+          ]
+        },
+        {
+          "heading": "Read the metadata",
+          "paragraphs": [
+            "Name tells you what to call, Source commonly identifies the module, and CommandType distinguishes a cmdlet from an Application or Alias. This is your first evidence, not your full decision. A command that exists can still be inappropriate for the task. For example, Resolve-Path requires an existing path; Test-Path evaluates existence, which fits a detection precheck better."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Discovery chain",
+        "items": [
+          {
+            "label": "Outcome",
+            "detail": "Check whether a file exists"
+          },
+          {
+            "label": "Search",
+            "detail": "Get-Command *Path*"
+          },
+          {
+            "label": "Candidate",
+            "detail": "Test-Path"
+          },
+          {
+            "label": "Verify",
+            "detail": "Get-Help Test-Path -Examples"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Discover the appropriate file presence cmdlet.",
+        "steps": [
+          {
+            "command": "Get-Command -Name '*Path' -CommandType Cmdlet | Select-Object Name -First 5",
+            "output": "Name\n----\nConvert-Path\nJoin-Path\nResolve-Path\nSplit-Path\nTest-Path",
+            "instruction": "Search cmdlets ending with Path.",
+            "explanation": "The wildcard matches a name suffix. The displayed sample may vary."
+          },
+          {
+            "command": "Get-Command -Name Test-Path -Syntax",
+            "output": "Test-Path [-Path] <String[]> [-PathType <TestPathType>] ...\nTest-Path -LiteralPath <String[]> [-PathType <TestPathType>] ...",
+            "instruction": "View abbreviated syntax for Test-Path.",
+            "explanation": "The output is simplified for learning; the real syntax may contain more parameters."
+          }
+        ],
+        "challenge": {
+          "prompt": "Discover commands named Get-*Service*. Use Get-Command and the -Name wildcard.",
+          "command": "Get-Command -Name 'Get-*Service*'",
+          "output": "CommandType Name        Version Source\nCmdlet      Get-Service 3.1.0.0 Microsoft.PowerShell.Management",
+          "hint": "Use the wildcard pattern in quotes.",
+          "explanation": "Results on a real computer may include other service-related commands."
+        },
+        "realPractice": "Run these discovery commands on a personal Windows session. Compare output with the sample; never install a module merely because a lab's sample includes it."
+      },
+      "questions": [
+        {
+          "prompt": "What does the * in '*Path' match?",
+          "options": [
+            "Zero or more characters",
+            "Exactly one digit",
+            "The root directory"
+          ],
+          "answer": 0,
+          "explanation": "The wildcard searches for a suffix."
+        },
+        {
+          "prompt": "Which option shows a command's parameter syntax?",
+          "options": [
+            "-Force",
+            "-Syntax",
+            "-Recurse"
+          ],
+          "answer": 1,
+          "explanation": "Get-Command -Syntax generates syntax."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Read help as a technical reference",
+      "goal": "Use examples, detailed help and parameter help.",
+      "teaching": [
+        {
+          "heading": "Get-Help is your first stop",
+          "paragraphs": [
+            "Get-Help Test-Path describes intent, accepted inputs and parameter sets. Add -Examples to see documented usage, -Detailed for expanded descriptions, -Full for comprehensive information, or -Parameter Path to narrow the help to one parameter. Local help can be incomplete or generic when help files are missing or out of date. On a connected personal system, use -Online to open current documentation, or an appropriate Update-Help workflow with required rights and network access.",
+            "Get-Help does not execute the examples. Read them carefully; a help page can include examples that modify the system. The version selector on Microsoft Learn matters: Windows PowerShell 5.1 and PowerShell 7.x can have different parameter sets."
+          ]
+        },
+        {
+          "heading": "Translate a parameter set into an invocation",
+          "paragraphs": [
+            "Each syntax line corresponds to a valid family of parameters. Square brackets mark optional syntax; angle-bracket type names stand for values, not literal characters to type. In [-Path] <String[]> the name can be positional but a value is still needed. Do not combine parameters from mutually exclusive sets. To make scripts readable, use named parameters even if positional syntax works."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Help levels",
+        "items": [
+          {
+            "label": "Get-Help",
+            "detail": "Overview"
+          },
+          {
+            "label": "-Examples",
+            "detail": "Worked invocations"
+          },
+          {
+            "label": "-Parameter Path",
+            "detail": "One parameter"
+          },
+          {
+            "label": "-Full",
+            "detail": "Full locally available detail"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Read help for existence checks.",
+        "steps": [
+          {
+            "command": "Get-Help Test-Path -Examples",
+            "output": "Example: Test-Path -Path 'C:\\Windows'\nTests the specified path.\n[abbreviated fixture]",
+            "instruction": "Request example usage rather than running the command.",
+            "explanation": "Local help contents depend on installed help."
+          },
+          {
+            "command": "Get-Help Test-Path -Parameter PathType",
+            "output": "-PathType <TestPathType>\nAccepted values: Any, Container, Leaf\n[abbreviated fixture]",
+            "instruction": "Inspect the PathType parameter.",
+            "explanation": "Container means a directory-like object; Leaf means a file-like object for the file system."
+          }
+        ],
+        "challenge": {
+          "prompt": "Request detailed help for Get-Item.",
+          "command": "Get-Help Get-Item -Detailed",
+          "output": "NAME: Get-Item\nSYNOPSIS: Retrieves an item at a specified location.\n[abbreviated fixture]",
+          "hint": "Use -Detailed after the command name.",
+          "explanation": "The operation reads help, not the file system."
+        },
+        "realPractice": "Compare local Get-Help Test-Path -Parameter PathType to its Microsoft Learn reference. On offline or restricted devices use approved documentation access."
+      },
+      "questions": [
+        {
+          "prompt": "What does <String[]> mean in help syntax?",
+          "options": [
+            "Supply a string or array of strings as appropriate",
+            "Type the angle brackets literally",
+            "The command has no parameters"
+          ],
+          "answer": 0,
+          "explanation": "Type annotations describe expected arguments."
+        },
+        {
+          "prompt": "If local examples are missing, what should you do?",
+          "options": [
+            "Execute an unrelated cmdlet",
+            "Assume no examples exist",
+            "Consult official online help for your version"
+          ],
+          "answer": 2,
+          "explanation": "Local help availability varies."
+        }
+      ],
+      "sourceIndexes": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "title": "From documentation to an evidence check",
+      "goal": "Select the right command and prove its output.",
+      "teaching": [
+        {
+          "heading": "Distinguish an existence predicate and an object",
+          "paragraphs": [
+            "Test-Path returns a Boolean for a path test. Get-Item retrieves an item object when the target exists. They serve different purposes. A detection rule might first use Test-Path -LiteralPath to verify a file exists. If true, Get-Item can retrieve metadata like LastWriteTime or VersionInfo. A directory existing does not prove an executable is present inside it.",
+            "LiteralPath treats special characters in a path literally, while Path may process wildcards. The type check -PathType Leaf helps avoid treating a directory as the intended file. A detection should later include relevant version and installation scope, not just any path."
+          ]
+        },
+        {
+          "heading": "Record what you can verify",
+          "paragraphs": [
+            "A documentation-driven workflow is to identify the command, read its version-specific help, run a safe test against known inputs, and reason about the result. Save observations separately from assumptions. Here the sample uses stable Windows files and clearly fictional absent paths. Never make a production deployment decision based on a simulated lab output."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Evidence workflow",
+        "items": [
+          {
+            "label": "Discover",
+            "detail": "Get-Command"
+          },
+          {
+            "label": "Read",
+            "detail": "Get-Help"
+          },
+          {
+            "label": "Test",
+            "detail": "Test-Path"
+          },
+          {
+            "label": "Explain",
+            "detail": "True means that specified path exists"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Practice against known Windows locations.",
+        "steps": [
+          {
+            "command": "Test-Path -LiteralPath 'C:\\Windows' -PathType Container",
+            "output": "True",
+            "instruction": "Test for a directory.",
+            "explanation": "The fixture has C:\\Windows; true verifies the container exists."
+          },
+          {
+            "command": "Test-Path -LiteralPath 'C:\\Windows\\notepad.exe' -PathType Leaf",
+            "output": "True",
+            "instruction": "Test for a file.",
+            "explanation": "The lab has notepad.exe at this location. The result is not a version or signature check."
+          }
+        ],
+        "challenge": {
+          "prompt": "Check whether the fictional sample file C:\\AcademySandbox\\Missing.exe exists as a file.",
+          "command": "Test-Path -LiteralPath 'C:\\AcademySandbox\\Missing.exe' -PathType Leaf",
+          "output": "False",
+          "hint": "Use Test-Path with -LiteralPath and -PathType Leaf.",
+          "explanation": "The fixture does not contain this file. A real machine may differ."
+        },
+        "realPractice": "Use a personal Windows VM and a known file you can inspect (e.g. a text file in Documents); use Test-Path only. Avoid any production changes."
+      },
+      "questions": [
+        {
+          "prompt": "Which command returns a Boolean for path existence?",
+          "options": [
+            "Test-Path",
+            "Get-Item",
+            "Get-Help"
+          ],
+          "answer": 0,
+          "explanation": "Test-Path gives true/false for existence."
+        },
+        {
+          "prompt": "A file exists. Does that prove it is the required version?",
+          "options": [
+            "No, check metadata separately",
+            "Yes, presence proves version",
+            "Only if it is under C:\\Windows"
+          ],
+          "answer": 0,
+          "explanation": "Presence and version are distinct evidence."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2,
+        4
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "Which command discovers command candidates?",
+      "options": [
+        "Get-Item",
+        "Get-Service",
+        "Get-Command"
+      ],
+      "answer": 2,
+      "explanation": "Get-Command searches metadata."
+    },
+    {
+      "prompt": "What do you use for examples?",
+      "options": [
+        "Get-Command Test-Path -Restart",
+        "Get-Help Test-Path -Examples",
+        "Get-Help Test-Path -Execute"
+      ],
+      "answer": 1,
+      "explanation": "-Examples retrieves help examples."
+    },
+    {
+      "prompt": "Why choose a specific PowerShell version on Microsoft Learn?",
+      "options": [
+        "Syntax and behavior may differ",
+        "It changes the installed runtime",
+        "It always upgrades local help"
+      ],
+      "answer": 0,
+      "explanation": "Version-specific references reduce compatibility errors."
+    },
+    {
+      "prompt": "What is a parameter set?",
+      "options": [
+        "A compatible group of parameters for one invocation",
+        "All parameters can always be combined",
+        "A folder of scripts"
+      ],
+      "answer": 0,
+      "explanation": "One syntax set represents one valid invocation."
+    },
+    {
+      "prompt": "How would you distinguish a directory from an executable path?",
+      "options": [
+        "Get-Help -Full",
+        "Test-Path -PathType Container for the executable",
+        "Test-Path -PathType Leaf for the executable"
+      ],
+      "answer": 2,
+      "explanation": "Leaf checks a file-like endpoint rather than directory."
+    }
+  ]
+}

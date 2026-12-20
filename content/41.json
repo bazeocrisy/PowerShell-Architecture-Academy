@@ -1,0 +1,351 @@
+{
+  "number": 41,
+  "title": "Intune Management Extension",
+  "summary": "Trace how cloud assignment becomes a local PowerShell or Win32 action.",
+  "minutes": 55,
+  "sources": [
+    {
+      "title": "Understand the Intune management extension",
+      "url": "https://learn.microsoft.com/en-us/intune/intune-service/apps/intune-management-extension",
+      "note": "Agent prerequisites, service, check-ins, logs."
+    },
+    {
+      "title": "Troubleshoot Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/troubleshoot-win32",
+      "note": "Client and service evidence; log purposes."
+    },
+    {
+      "title": "Add, assign and monitor Win32 apps",
+      "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32",
+      "note": "Requirements, detection, command lines, intent and return codes."
+    }
+  ],
+  "sections": [
+    {
+      "title": "Cloud policy meets the endpoint",
+      "goal": "Distinguish enrollment, management extension and application assignment.",
+      "teaching": [
+        {
+          "heading": "Two management layers",
+          "paragraphs": [
+            "Windows has its own MDM client that processes management policies. The Intune Management Extension (IME) adds a separate local service for workloads such as Win32 apps, PowerShell scripts and Remediations. Having an enrolled device does not by itself prove this extra agent has been installed or received your app assignment. Eligible devices receive the extension when supported workloads target them.",
+            "Follow the causal chain: assignment and group membership in the service, policy retrieval on the endpoint, applicability evaluation, content preparation, execution, detection and reporting. A device can be enrolled and healthy while a particular app is not applicable or not assigned. Troubleshoot one layer at a time."
+          ]
+        },
+        {
+          "heading": "Inspect before changing",
+          "paragraphs": [
+            "The agent service name is IntuneManagementExtension. Get-Service returns the service object; status Running establishes that the host process can be running, not that its cloud communication is healthy. Read the main log to confirm policy and reporting. A stopped agent is a clue, not a license to restart it on a managed computer."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Control plane and local work",
+        "items": [
+          {
+            "label": "Assignment",
+            "detail": "Group and intent in the service"
+          },
+          {
+            "label": "IME",
+            "detail": "Retrieves and processes its workload"
+          },
+          {
+            "label": "Windows process",
+            "detail": "Executes the action under configured identity"
+          },
+          {
+            "label": "Detection and report",
+            "detail": "Compares actual state to expected state"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "A synthetic enrolled VM shows an incomplete status.",
+        "steps": [
+          {
+            "command": "Get-Service -Name IntuneManagementExtension",
+            "output": "Status   Name\n------   ----\nRunning  IntuneManagementExtension",
+            "instruction": "Inspect the named service.",
+            "explanation": "The service is running locally. This establishes process availability only."
+          },
+          {
+            "command": "Get-Service -Name IntuneManagementExtension | Select-Object Name, Status",
+            "output": "Name                      Status\n----                      ------\nIntuneManagementExtension Running",
+            "instruction": "Select the properties rather than relying on the default table.",
+            "explanation": "This creates a simple evidence record suitable for a diagnostic report."
+          }
+        ],
+        "challenge": {
+          "prompt": "Return just the service status property.",
+          "command": "(Get-Service -Name IntuneManagementExtension).Status",
+          "output": "Running",
+          "hint": "Enclose the command in parentheses, then use .Status.",
+          "explanation": "A direct property access provides the enum value, not the full service object."
+        },
+        "realPractice": "On a personal Windows VM, run the read-only service query. If the service does not exist, record that observation; do not install or enroll the machine just for this lab."
+      },
+      "questions": [
+        {
+          "prompt": "An enrolled workstation has no IME service. What is the best next step?",
+          "options": [
+            "Delete MDM records",
+            "Reimage immediately",
+            "Check supported workload assignment and prerequisites"
+          ],
+          "answer": 2,
+          "explanation": "Enrollment and the agent are distinct; verify that an eligible workload targets the device."
+        },
+        {
+          "prompt": "What does a Running service prove?",
+          "options": [
+            "Cloud policy is current",
+            "All app assignments completed",
+            "The local service reports a running state"
+          ],
+          "answer": 2,
+          "explanation": "Only local process status is established."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Pick the right evidence",
+      "goal": "Match each workload to the useful local log and read recent lines.",
+      "teaching": [
+        {
+          "heading": "Log families",
+          "paragraphs": [
+            "IME logs normally live below the shared ProgramData directory rather than a specific user profile. IntuneManagementExtension.log records the agent’s policy and reporting activity. AppWorkload.log focuses on Win32 deployment; AppActionProcessor.log is especially useful when investigation centers on applicability and detection. AgentExecutor.log is the starting point for platform PowerShell execution. HealthScripts.log gives Remediation evidence.",
+            "Logs may roll over. A recent file may no longer contain the original failure, so examine timestamps and older files as appropriate. A filename alone is not proof of causality. Filter by app ID or carefully selected events; read neighboring lines and compare to the service-side installation details. Do not export logs containing user names or tenant identifiers to public sites."
+          ]
+        },
+        {
+          "heading": "Read selectively",
+          "paragraphs": [
+            "Get-ChildItem lists files and metadata; Get-Content -Tail limits the read to a recent window. Select-String finds patterns but can hide context, so preserve the original log and inspect surrounding lines. Synthetic snippets in the exercises are simplified for learning; real log format varies by agent version."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Log selection",
+        "items": [
+          {
+            "label": "AppWorkload.log",
+            "detail": "Win32 action"
+          },
+          {
+            "label": "AppActionProcessor.log",
+            "detail": "Applicability and detection"
+          },
+          {
+            "label": "AgentExecutor.log",
+            "detail": "PowerShell platform script"
+          },
+          {
+            "label": "HealthScripts.log",
+            "detail": "Remediation"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "A sample VM shows a failed Win32 detection. Find evidence without changing the device.",
+        "steps": [
+          {
+            "command": "Get-ChildItem 'C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs' | Select-Object Name",
+            "output": "Name\n----\nAppActionProcessor.log\nAppWorkload.log\nAgentExecutor.log\nHealthScripts.log\nIntuneManagementExtension.log",
+            "instruction": "List available log files.",
+            "explanation": "The folder is usually writable only by appropriately privileged identities; reading metadata is non-destructive."
+          },
+          {
+            "command": "Get-Content 'C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppWorkload.log' -Tail 3",
+            "output": "[09:00] LAB-APP received\n[09:01] Installer exit code: 0\n[09:02] Detection unsuccessful",
+            "instruction": "Read the latest three lines of the deployment fixture.",
+            "explanation": "The installer returned success but post-install evidence was not found."
+          }
+        ],
+        "challenge": {
+          "prompt": "Read the last 5 lines of AgentExecutor.log.",
+          "command": "Get-Content 'C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AgentExecutor.log' -Tail 5",
+          "output": "[08:50] LAB-SCRIPT started\n[08:50] Host: 64-bit\n[08:50] Output captured\n[08:50] Process exited 0\n[08:51] Result sent",
+          "hint": "Use Get-Content, the full path and -Tail 5.",
+          "explanation": "Platform PowerShell execution has a dedicated log."
+        },
+        "realPractice": "If available on a personal enrolled lab VM, examine only local logs. Otherwise create a temporary text file with these three sample lines and practice Get-Content -Tail."
+      },
+      "questions": [
+        {
+          "prompt": "Where should you first look for a deployed platform PowerShell script?",
+          "options": [
+            "CBS.log",
+            "Windows Installer cache",
+            "AgentExecutor.log"
+          ],
+          "answer": 2,
+          "explanation": "AgentExecutor tracks PowerShell script execution."
+        },
+        {
+          "prompt": "An installer returns 0 but AppWorkload reports detection unsuccessful. What next?",
+          "options": [
+            "Declare complete",
+            "Inspect the detection rule and evidence",
+            "Delete the log"
+          ],
+          "answer": 1,
+          "explanation": "Installer success and detection success are different outcomes."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Reason about asynchronous work",
+      "goal": "Build a timestamped story rather than guessing at synchronization.",
+      "teaching": [
+        {
+          "heading": "Check-in is not immediate",
+          "paragraphs": [
+            "Cloud policy and extension processing are asynchronous. User or device assignments, availability, connectivity, extension polling and local workloads all affect when a client evaluates new instructions. A successful MDM sync does not automatically prove the separate extension’s processing completed. Use published IME sync guidance and actual timestamps rather than repeated restarts.",
+            "Distinguish event order: applicability checks occur for the assignment before installation; detection can also run before the install to avoid reinstalling an existing product. A successful install may still await post-install detection or a required reboot. A report can lag behind the local action."
+          ]
+        },
+        {
+          "heading": "Construct a timeline",
+          "paragraphs": [
+            "Use known IDs and chronological order to decide the earliest failed stage. In a synthetic timeline, a download failure before execution cannot be diagnosed by reading an MSI log which never existed. Record the evidence and confidence level; do not infer that no event happened merely because the log rolled over."
+          ]
+        }
+      ],
+      "visual": {
+        "title": "Example result chain",
+        "items": [
+          {
+            "label": "09:10",
+            "detail": "Policy received"
+          },
+          {
+            "label": "09:11",
+            "detail": "Requirement met"
+          },
+          {
+            "label": "09:12",
+            "detail": "Download failed"
+          },
+          {
+            "label": "09:13",
+            "detail": "Report pending"
+          }
+        ]
+      },
+      "lab": {
+        "scenario": "Use in-memory records of a fictitious device to reason about stages.",
+        "steps": [
+          {
+            "command": "$events = '09:10 Policy received','09:11 Requirement met','09:12 Download failed','09:13 Report pending'",
+            "output": "(no output)",
+            "instruction": "Assign sample lines to an array.",
+            "explanation": "The variable contains sample events rather than a real agent connection."
+          },
+          {
+            "command": "$events | Select-String 'failed'",
+            "output": "09:12 Download failed",
+            "instruction": "Find the earliest reported failure.",
+            "explanation": "This narrows investigation to content acquisition, not installer behavior."
+          }
+        ],
+        "challenge": {
+          "prompt": "Filter for requirement evidence using Select-String.",
+          "command": "$events | Select-String 'Requirement'",
+          "output": "09:11 Requirement met",
+          "hint": "Pipe $events and quote the search term.",
+          "explanation": "The app was eligible according to this synthetic event."
+        },
+        "realPractice": "Create a text timeline for a personal lab exercise. Mark which stage each event establishes and what further evidence would be necessary."
+      },
+      "questions": [
+        {
+          "prompt": "Which event first failed in the lab?",
+          "options": [
+            "Uninstall",
+            "Detection",
+            "Download"
+          ],
+          "answer": 2,
+          "explanation": "Content failed before process execution."
+        },
+        {
+          "prompt": "Can cloud status lag local execution?",
+          "options": [
+            "Yes",
+            "No",
+            "Only for MSI"
+          ],
+          "answer": 0,
+          "explanation": "Agent reporting and portal display are asynchronous."
+        }
+      ],
+      "sourceIndexes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "assessment": [
+    {
+      "prompt": "A device has MDM enrollment but no IME service. Before examining the app installer, what is the first useful evidence?",
+      "options": [
+        "Whether the install command is quiet",
+        "Whether the MSI ProductCode changed",
+        "Whether an eligible supported Win32 or script workload targets it and IME prerequisites are met"
+      ],
+      "answer": 2,
+      "explanation": "MDM enrollment does not establish IME workload assignment or eligibility."
+    },
+    {
+      "prompt": "A Win32 app is not applicable for one pilot device. Which local evidence is most directly related to the requirement/detection evaluation?",
+      "options": [
+        "AgentExecutor.log only",
+        "AppActionProcessor.log alongside AppWorkload.log",
+        "An MSI verbose log from another device"
+      ],
+      "answer": 1,
+      "explanation": "AppActionProcessor tracks applicability/detection; workload events contextualize the attempt."
+    },
+    {
+      "prompt": "The assignment exists in the portal, but the latest client log shows no policy received. Which stage must be investigated first?",
+      "options": [
+        "Assignment scope, agent connectivity and policy retrieval",
+        "Post-install registry detection",
+        "MSI return-code mapping"
+      ],
+      "answer": 0,
+      "explanation": "The app cannot run until the policy reaches the device."
+    },
+    {
+      "prompt": "You want a quick recent view of AppWorkload.log, leaving the original untouched. Which command fits?",
+      "options": [
+        "Get-Content -Path $log -Tail 10",
+        "Get-Content -Path $log -TotalCount 10",
+        "Set-Content -Path $log -Value 10"
+      ],
+      "answer": 0,
+      "explanation": "Tail reads the last ten lines; TotalCount reads from the beginning and Set-Content changes the file."
+    },
+    {
+      "prompt": "The local log shows an install success at 09:01 and detection at 09:02; the portal still says pending at 09:03. What conclusion is justified?",
+      "options": [
+        "The install definitively failed",
+        "Reporting is asynchronous; correlate later reporting evidence before concluding failure",
+        "IME is missing from the device"
+      ],
+      "answer": 1,
+      "explanation": "Local actions and cloud reports are separate stages; pending does not override direct evidence."
+    }
+  ]
+}
