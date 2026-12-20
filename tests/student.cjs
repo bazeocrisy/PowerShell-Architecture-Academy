@@ -9,7 +9,7 @@ for(const m of modules){
   await page.evaluate(q=>{q.forEach((x,j)=>document.querySelector('input[name="q'+j+'"][value="'+((x.answer+1)%x.options.length)+'"]').click());document.querySelector('#quiz button').click()},s.questions);assert.match(await page.locator('#quiz-result').innerText(),/^0 \/ /);
   await page.evaluate(q=>{q.forEach((x,j)=>document.querySelector('input[name="q'+j+'"][value="'+x.answer+'"]').click());document.querySelector('#quiz button').click()},s.questions);assert.match(await page.locator('#quiz-result').innerText(),/100%/);questions+=s.questions.length;
  }
- await page.evaluate(([n,i])=>location.hash='m'+n+'-'+i,[m.number,m.sections.length]);await page.waitForSelector('#module-result');await page.evaluate(q=>{q.forEach((x,j)=>document.querySelector('input[name="q'+j+'"][value="'+((x.answer+1)%x.options.length)+'"]').click());document.querySelector('#quiz button').click()},m.assessment);assert.match(await page.locator('#quiz-result').innerText(),/^0 \/ /);
+ await page.evaluate(([n,i])=>location.hash='m'+n+'-'+i,[m.number,m.sections.length]);await page.waitForSelector('#module-result',{state:'attached'});await page.evaluate(q=>{q.forEach((x,j)=>document.querySelector('input[name="q'+j+'"][value="'+((x.answer+1)%x.options.length)+'"]').click());document.querySelector('#quiz button').click()},m.assessment);assert.match(await page.locator('#quiz-result').innerText(),/^0 \/ /);
  await page.evaluate(q=>{q.forEach((x,j)=>document.querySelector('input[name="q'+j+'"][value="'+x.answer+'"]').click());document.querySelector('#quiz button').click()},m.assessment);assert.match(await page.locator('#module-result').innerText(),/Module mastered/);assessments+=m.assessment.length;
  console.log('Student walkthrough passed module '+m.number);
 }

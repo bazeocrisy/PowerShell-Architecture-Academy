@@ -1,0 +1,442 @@
+[
+  {
+    "320": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            [
+              ".nav-link > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".hero-copy > .eyebrow"
+            ],
+            [
+              "h1"
+            ],
+            [
+              "h1 > span"
+            ],
+            [
+              ".hero-copy > p:nth-child(3)"
+            ],
+            [
+              ".primary > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".board-title"
+            ],
+            [
+              ".board-row:nth-child(2) > div > b"
+            ],
+            [
+              ".board-row:nth-child(2) > div > small"
+            ],
+            [
+              ".board-row:nth-child(3) > div > b"
+            ],
+            [
+              ".board-row:nth-child(3) > div > small"
+            ],
+            [
+              ".board-row:nth-child(4) > div > b"
+            ],
+            [
+              ".board-row:nth-child(4) > div > small"
+            ],
+            [
+              ".path-updates > .card-body > .enter > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "a[href$=\"course.html#home\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "div:nth-child(2) > .lab-icon"
+            ],
+            [
+              "div:nth-child(3) > .lab-icon"
+            ],
+            [
+              "div:nth-child(4) > .lab-icon"
+            ],
+            [
+              "a[href$=\"practical/\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".path-patch > .card-body > .enter > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ],
+      "passes": 19,
+      "viewport": 320,
+      "scrollWidth": 320
+    },
+    "640": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            [
+              ".nav-link > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".hero-copy > .eyebrow"
+            ],
+            [
+              "h1"
+            ],
+            [
+              "h1 > span"
+            ],
+            [
+              ".hero-copy > p:nth-child(3)"
+            ],
+            [
+              ".primary > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".board-title"
+            ],
+            [
+              ".board-row:nth-child(2) > div > b"
+            ],
+            [
+              ".board-row:nth-child(2) > div > small"
+            ],
+            [
+              ".board-row:nth-child(3) > div > b"
+            ],
+            [
+              ".board-row:nth-child(3) > div > small"
+            ],
+            [
+              ".board-row:nth-child(4) > div > b"
+            ],
+            [
+              ".board-row:nth-child(4) > div > small"
+            ],
+            [
+              ".release-flow > span:nth-child(2)"
+            ],
+            [
+              ".release-flow > span:nth-child(4)"
+            ],
+            [
+              "div:nth-child(5) > b"
+            ],
+            [
+              ".path-updates > .card-body > .enter > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "a[href$=\"course.html#home\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "div:nth-child(2) > .lab-icon"
+            ],
+            [
+              "div:nth-child(3) > .lab-icon"
+            ],
+            [
+              "div:nth-child(4) > .lab-icon"
+            ],
+            [
+              "a[href$=\"practical/\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".path-patch > .card-body > .enter > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ],
+      "passes": 19,
+      "viewport": 640,
+      "scrollWidth": 640
+    },
+    "1280": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            [
+              ".nav-link > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".hero-copy > .eyebrow"
+            ],
+            [
+              "h1"
+            ],
+            [
+              "h1 > span"
+            ],
+            [
+              ".hero-copy > p:nth-child(3)"
+            ],
+            [
+              ".primary > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".board-title"
+            ],
+            [
+              ".board-row:nth-child(2) > div > b"
+            ],
+            [
+              ".board-row:nth-child(2) > div > small"
+            ],
+            [
+              ".board-row:nth-child(3) > div > b"
+            ],
+            [
+              ".board-row:nth-child(3) > div > small"
+            ],
+            [
+              ".board-row:nth-child(4) > div > b"
+            ],
+            [
+              ".board-row:nth-child(4) > div > small"
+            ],
+            [
+              ".release-flow > span:nth-child(2)"
+            ],
+            [
+              ".release-flow > span:nth-child(4)"
+            ],
+            [
+              ".path-updates > .card-body > .enter > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "a[href$=\"course.html#home\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              "div:nth-child(2) > .lab-icon"
+            ],
+            [
+              "div:nth-child(3) > .lab-icon"
+            ],
+            [
+              "div:nth-child(4) > .lab-icon"
+            ],
+            [
+              "a[href$=\"practical/\"] > span[aria-hidden=\"true\"]"
+            ],
+            [
+              ".path-patch > .card-body > .enter > span[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ],
+      "passes": 19,
+      "viewport": 1280,
+      "scrollWidth": 1280
+    },
+    "file": "index.html",
+    "skip": {
+      "id": "paths",
+      "tag": "DIV"
+    },
+    "tabOrder": [
+      "Skip to learning paths",
+      "Enter Update Academy →",
+      "Enter PowerShell Academy →",
+      "Enter Engineering Lab →",
+      "Open Patch Intelligence →",
+      "Integrated study plan ↗",
+      "PowerShell script library ↗",
+      "Practical assessment ↗",
+      "Accessibility",
+      "Skip to learning paths ›_Endpoint EngineeringACADEMYExplore learning paths ↓ PERSONAL LEARNING WORKSPACELearn the technology.Master the practice.Build expertise in Microsoft updates, Windows architecture and PowerShell. Study the concepts, practice the engineering, and apply your knowledge to real Microsoft release information.Choose your learning path ↓Your learning roadmap01UnderstandMicrosoft servicing & Windows architecture02ApplyPowerShell, packages & diagnostics03Stay currentDaily patch and release intelligence LEARNING PATHSWhere would you like to start?Each workspace has its own learning experience.Move between them at your own pace. WINDOWS SERVICINGRELEASE CYCLEKBArticle→BuildOS version→UpdateServicingTECHNICAL KNOWLEDGEMicrosoft Update AcademyLearn how Microsoft updates work from the fundamentals to enterprise servicing decisions. Understand KBs, quality and feature updates, hotpatch, OOB and .NET.28 modulesLessons & assessmentsEnter Update Academy → POWERSHELLWINDOWS ARCHITECTUREPS C:\\Lab> Get-CommandPS C:\\Lab> Get-ItemPropertyPS C:\\Lab> Get-Help_SKILL DEVELOPMENTPowerShell AcademyStart with commands, variables and objects. Build a deep understanding of the registry, Windows architecture, execution context, scripting and Intune app management.50 modulesLabs & certificateEnter PowerShell Academy → ENGINEERING WORKBENCHSIMULATED LAB›_Script▣Package✓Detect≡LogsHANDS-ON PRACTICEPractical Engineering LabWrite and repair PowerShell scripts, build Win32 packaging plans, investigate deployment logs and test your skills with realistic fictional case files.45 exercises148 interactive tasksEnter Engineering Lab → DAILY BRIEFING7:00 AM ET TARGETWindowsRelease historyMicrosoft 365Channel updates.NETServicingCONTINUOUS LEARNINGPatch IntelligenceFollow real Microsoft release information, dated Windows builds, Office and .NET updates, known issues and official source links in an enterprise-style dashboard.Daily update briefingMicrosoft sourcesOpen Patch Intelligence → Study. Practice. Repeat.Start with either textbook course, work through the corresponding practical exercises, and use Patch Intelligence to connect what you learn to the latest releases.Integrated study plan ↗PowerShell script library ↗Practical assessment ↗ Personal study only. Browser labs use synthetic evidence; no live Windows VM or Intune tenant is connected. Progress is saved independently in this browser; it does not automatically sync to another computer. Endpoint Engineering AcademyIndependent learning · Not affiliated with Microsoft · Accessibility"
+    ],
+    "focusIssues": [],
+    "spacing": {
+      "viewport": 320,
+      "scrollWidth": 320,
+      "clip": []
+    },
+    "text200": {
+      "viewport": 1280,
+      "scrollWidth": 1280,
+      "clip": []
+    },
+    "forcedColors": {
+      "text": "Skip to learning paths",
+      "outline": "rgba(5, 0, 73, 0.8) solid 3px",
+      "color": "rgb(0, 0, 159)",
+      "background": "rgb(255, 255, 255)"
+    }
+  },
+  {
+    "320": {
+      "violations": [],
+      "incomplete": [],
+      "passes": 13,
+      "viewport": 320,
+      "scrollWidth": 320
+    },
+    "640": {
+      "violations": [],
+      "incomplete": [],
+      "passes": 13,
+      "viewport": 640,
+      "scrollWidth": 640
+    },
+    "1280": {
+      "violations": [],
+      "incomplete": [],
+      "passes": 13,
+      "viewport": 1280,
+      "scrollWidth": 1280
+    },
+    "file": "study-plan.html",
+    "skip": {
+      "id": "study-content",
+      "tag": "MAIN"
+    },
+    "tabOrder": [
+      "Skip to study plan",
+      "Begin each study session with the daily Patch Intelligence briefing →",
+      "Update modules 1–8 →",
+      "PowerShell modules 1–10 →",
+      "C01 Read before you change",
+      "C03 Objects, pipes and precise evidence",
+      "Update modules 9–12 →",
+      "PowerShell modules 11–20 →",
+      "K01 Build your personal Windows practice environment",
+      "Update modules 13–18 →",
+      "PowerShell modules 21–30 →",
+      "C04 Registry reads and registry views",
+      "C02 Portable paths and quoting",
+      "P01 7-Zip: package an MSI end to end",
+      "K03 Process Monitor: follow file and registry activity",
+      "Update modules 19–24 →",
+      "PowerShell modules 31–40 →",
+      "P06 .NET Desktop Runtime: distinguish family and architecture",
+      "C08 Process launch, wait and exit codes",
+      "C09 Catch errors without concealing failures",
+      "P03 Chrome Enterprise: version-aware deployment",
+      "T08 Silent installer switches and quoted paths",
+      "T11 Detection output and STDERR",
+      "C07 Log meaningful installation evidence",
+      "P02 Notepad++: wrap an EXE installer",
+      "P05 Visual C++ Redistributable: prerequisite engineering",
+      "T09 Missing dependency blocks application installation",
+      "K02 Debug scripts in Visual Studio Code",
+      "C06 Functions and reusable parameters",
+      "C11 Idempotent installation preparation",
+      "T10 Stale upgrade and version-aware detection",
+      "Update modules 25–28 →",
+      "PowerShell modules 41–50 →",
+      "T03 Works as administrator, fails under SYSTEM",
+      "K05 Execution context: inspect LocalSystem safely",
+      "C05 Versions that compare correctly",
+      "C10 Detection scripts with a clean contract",
+      "T02 The wrong registry view",
+      "T12 Access denied during installation",
+      "K04 CMTrace and the Intune log investigation map",
+      "T01 Successful install, failed detection",
+      "T04 Diagnosing MSI error 1603",
+      "T05 Successful install, restart required (3010)",
+      "T06 The app installs again and again",
+      "T07 Uninstall targets the wrong MSI product",
+      "C12 Test the script before testing the package",
+      "K06 Git and deployment records",
+      "K07 Test native scripts with Pester and PSScriptAnalyzer",
+      "P04 Microsoft Edge: choose the supported app type",
+      "P07 Microsoft 365 Apps: Office Deployment Tool",
+      "P08 Microsoft Teams: bootstrapper and MSIX provisioning",
+      "P09 Microsoft Windows KB: servicing-aware package",
+      "P10 Custom PowerShell package: complete a safe marker lifecycle",
+      "Learn .NET",
+      "P06 runtime packaging",
+      "the .NET product dashboard",
+      "P07 Microsoft 365 Apps packaging",
+      "Office product dashboards",
+      "Review servicing stack and checkpoints",
+      "study PowerShell KB detection",
+      "practice P09",
+      "Patch Intelligence",
+      "capstone",
+      "final assessment",
+      "technical briefing",
+      "capstone",
+      "E01 Release intake and applicability gate",
+      "E02 Build a defensible install wrapper",
+      "E03 Detection, upgrade and rollback design",
+      "E04 Incident diagnosis and release decision",
+      "Accessibility",
+      "Skip to study plan›_Endpoint EngineeringACADEMY← Learning HubOne program, five study stagesStudy both textbook courses in sequence. Each exercise lists the highest original PowerShell prerequisite; review any earlier prerequisites shown within the lab. Leave the independent final cases until all 50 PowerShell modules and 41 practice exercises are complete. This is a recommended sequence, not a locked schedule.Begin each study session with the daily Patch Intelligence briefing →STAGE 1FoundationsLearn the update vocabulary, release cycle, KBs, builds and PowerShell fundamentals.Update modules 1–8 →PowerShell modules 1–10 →Apply after the required moduleC01 Read before you changeAfter PowerShell module 4C03 Objects, pipes and precise evidenceAfter PowerShell module 9STAGE 2Windows internalsUnderstand architecture, .NET, identity, registry, drivers and firmware. Preview personal VM setup earlier if you wish.Update modules 9–12 →PowerShell modules 11–20 →Apply after the required moduleK01 Build your personal Windows practice environmentAfter PowerShell module 20STAGE 3Application engineeringConnect installation and detection with policy authority, update rings and staged deployment.Update modules 13–18 →PowerShell modules 21–30 →Apply after the required moduleC04 Registry reads and registry viewsAfter PowerShell module 26C02 Portable paths and quotingAfter PowerShell module 27P01 7-Zip: package an MSI end to endAfter PowerShell module 28K03 Process Monitor: follow file and registry activityAfter PowerShell module 30STAGE 4Diagnostics and reliable scriptsStudy update compliance, Windows Update logs, recovery, CVEs and emergency updates alongside packaging patterns.Update modules 19–24 →PowerShell modules 31–40 →Apply after the required moduleP06 .NET Desktop Runtime: distinguish family and architectureAfter PowerShell module 32C08 Process launch, wait and exit codesAfter PowerShell module 33C09 Catch errors without concealing failuresAfter PowerShell module 33P03 Chrome Enterprise: version-aware deploymentAfter PowerShell module 33T08 Silent installer switches and quoted pathsAfter PowerShell module 33T11 Detection output and STDERRAfter PowerShell module 33C07 Log meaningful installation evidenceAfter PowerShell module 34P02 Notepad++: wrap an EXE installerAfter PowerShell module 34P05 Visual C++ Redistributable: prerequisite engineeringAfter PowerShell module 34T09 Missing dependency blocks application installationAfter PowerShell module 35K02 Debug scripts in Visual Studio CodeAfter PowerShell module 37C06 Functions and reusable parametersAfter PowerShell module 39C11 Idempotent installation preparationAfter PowerShell module 40T10 Stale upgrade and version-aware detectionAfter PowerShell module 40STAGE 5Enterprise engineeringApply Intune rules, deployment diagnosis, KB servicing and automation. Finish all remaining practice before the practical exam.Update modules 25–28 →PowerShell modules 41–50 →Apply after the required moduleT03 Works as administrator, fails under SYSTEMAfter PowerShell module 41K05 Execution context: inspect LocalSystem safelyAfter PowerShell module 42C05 Versions that compare correctlyAfter PowerShell module 44C10 Detection scripts with a clean contractAfter PowerShell module 44T02 The wrong registry viewAfter PowerShell module 44T12 Access denied during installationAfter PowerShell module 44K04 CMTrace and the Intune log investigation mapAfter PowerShell module 46T01 Successful install, failed detectionAfter PowerShell module 46T04 Diagnosing MSI error 1603After PowerShell module 46T05 Successful install, restart required (3010)After PowerShell module 46T06 The app installs again and againAfter PowerShell module 46T07 Uninstall targets the wrong MSI productAfter PowerShell module 46C12 Test the script before testing the packageAfter PowerShell module 49K06 Git and deployment recordsAfter PowerShell module 49K07 Test native scripts with Pester and PSScriptAnalyzerAfter PowerShell module 49P04 Microsoft Edge: choose the supported app typeAfter PowerShell module 49P07 Microsoft 365 Apps: Office Deployment ToolAfter PowerShell module 49P08 Microsoft Teams: bootstrapper and MSIX provisioningAfter PowerShell module 49P09 Microsoft Windows KB: servicing-aware packageAfter PowerShell module 49P10 Custom PowerShell package: complete a safe marker lifecycleAfter PowerShell module 49Connect the concepts to actual evidenceLearn .NET, then use P06 runtime packaging and the .NET product dashboard.Use P07 Microsoft 365 Apps packaging and Office product dashboards to learn channel and version differences. Office servicing is supplemental rather than a dedicated Update Academy module.Review servicing stack and checkpoints, then study PowerShell KB detection, practice P09 and compare Windows dated builds in Patch Intelligence.Final mastery checksFinish the Update Academy capstone, final assessment and technical briefing. Finish the PowerShell capstone, then all four independent cases.E01 Release intake and applicability gateE02 Build a defensible install wrapperE03 Detection, upgrade and rollback designE04 Incident diagnosis and release decisionEach workspace records its own progress on this browser. Use one actively editing tab per workspace; back up study records where export is available. Progress does not automatically follow you to another computer. Certificates and completion records are independent self-study evidence, not Microsoft credentials or a combined formal certification. Browser simulations do not establish live deployment competency. Use a personal disposable Windows VM for real practice; never execute exercises on a work-managed endpoint.Endpoint Engineering AcademyPersonal study · Microsoft documentation · Accessibility"
+    ],
+    "focusIssues": [],
+    "spacing": {
+      "viewport": 320,
+      "scrollWidth": 320,
+      "clip": []
+    },
+    "text200": {
+      "viewport": 1280,
+      "scrollWidth": 1280,
+      "clip": []
+    },
+    "forcedColors": {
+      "text": "Skip to study plan",
+      "outline": "rgba(5, 0, 73, 0.8) solid 3px",
+      "color": "rgb(0, 0, 159)",
+      "background": "rgb(255, 255, 255)"
+    }
+  },
+  {
+    "320": {
+      "violations": [],
+      "incomplete": [],
+      "passes": 13,
+      "viewport": 320,
+      "scrollWidth": 320
+    },
+    "640": {
+      "violations": [],
+      "incomplete": [],
+      "passes": 13,
+      "viewport": 640,
+      "scrollWidth": 640
+    },
+    "1280": {
+      "violations": [],
+      "incomplete": [],
+      "passes": 13,
+      "viewport": 1280,
+      "scrollWidth": 1280
+    },
+    "file": "accessibility.html",
+    "skip": {
+      "id": "statement",
+      "tag": "MAIN"
+    },
+    "tabOrder": [
+      "Skip to accessibility statement",
+      "WCAG 2.2 Level AA",
+      "Academy's GitHub repository",
+      "Skip to accessibility statement›_Endpoint EngineeringACADEMYLearning hub Accessibility statement Endpoint Engineering Academy is an independent, free self-study resource. Our development target is WCAG 2.2 Level AA. We want learners to access lessons, exercises, assessments and release information using their preferred devices and assistive technology. What this coversLearning hub and integrated study planMicrosoft Update AcademyPowerShell AcademyPractical Engineering LabPatch Intelligence Accessibility statusWe are improving accessibility through automated checks and human review of contrast, navigation, names and labels, keyboard operation, responsive layouts and dynamic feedback. This is an accessibility improvement effort, not a certification or a claim of complete WCAG 2.2 AA conformance. Some assistive technology combinations and learning content may require further review. Using the AcademyUse Tab and Shift+Tab to navigate links and controls; use Enter or Space to activate controls as appropriate.Use the skip links to move directly to learning content.Use your browser's zoom and text settings. Wide technical data tables or code may have their own horizontal scrolling area.Learning progress is stored in your browser. Browser labs are simulations, not a connection to a live Windows VM or Intune tenant. Report an accessibility barrierIf a feature is hard to use, open an issue in the Academy's GitHub repository (a GitHub account may be required). Include the page or lesson, browser and assistive technology, and what prevented you from completing the activity. Do not include private device logs or credentials. External Microsoft documentation and other linked websites are maintained by their respective publishers.Last reviewed: December 19, 2026. Endpoint Engineering AcademyIndependent learning · Not affiliated with Microsoft"
+    ],
+    "focusIssues": [],
+    "spacing": {
+      "viewport": 320,
+      "scrollWidth": 320,
+      "clip": []
+    },
+    "text200": {
+      "viewport": 1280,
+      "scrollWidth": 1280,
+      "clip": []
+    },
+    "forcedColors": {
+      "text": "Skip to accessibility statement",
+      "outline": "rgba(5, 0, 73, 0.8) solid 3px",
+      "color": "rgb(0, 0, 159)",
+      "background": "rgb(255, 255, 255)"
+    }
+  }
+]

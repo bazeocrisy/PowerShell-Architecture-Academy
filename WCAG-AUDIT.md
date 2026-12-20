@@ -1,0 +1,16 @@
+# Endpoint Engineering Academy accessibility release review — Dec 19, 2026
+Target: WCAG 2.2 A/AA ([W3C standard](https://www.w3.org/TR/WCAG22/)), not a formal claim of conformance. Six independent reviewers evaluated candidate workspaces and the entry directory.
+
+## Scope and outcomes (candidate)
+- Learning hub, study plan, accessibility statement: independent 9 axe scans, 90 keyboard tab targets, three skip links, reflow at 320 CSS px, 200% simulated text resize, text spacing, and forced-colors focus. No detected violations, clipping or page-level overflow. See tests/hub-independent-results.json and tests/hub-accessibility-results.txt.
+- Microsoft Update Academy: 480 full-route/state viewport records, 38 additional asset-backed scans, zero automated violations, incomplete flags or document-level overflow; 410 text-spacing/resize records with zero failures; 16 keyboard assertions. All existing 28-module functional regression and progress-conflict protection passed. Teaching and image binaries unchanged.
+- PowerShell Academy: 206 course views, 220 automated scans, 213 reflow checks, zero detected violations. Final targeted retest: 18 scans, 11 reflow checks. Full real-browser student walkthrough (50 modules, 463 labs, 313 section questions, 265 assessment questions), certificate gate, failure/retry, persisted progress and 390px layout passed. See tests/accessibility-results.txt.
+- Practical Engineering Lab: 127 post-fix automated scans including 53 routes at two widths and 21 interaction/spacing/completion states; zero violations, page overflow or JS errors. All 45 exercises and grading gates preserved. See practical/WCAG-AUDIT.md and practical/tests/wcag-browser-results.txt.
+- Patch Intelligence: all eight routes in light/dark and desktop/mobile, 32 primary scans; 32 desktop dynamic-state scans; 30 keyboard/reflow interaction assertions. Presentation-layer accessibility remediation only; Microsoft source data, collector and 7 AM Eastern scheduling untouched.
+- Baze Learning Lab directory and For Parents page: 6 axe scans zero violations, 126 interaction checks and 285 focus targets passed. All 13 existing listings preserved. See Baze-Learning-Lab/ACCESSIBILITY-AUDIT.md.
+
+## Main repairs
+Contrast, descriptive accessible names, robust skip/focus navigation, keyboard-accessible scroll regions and table structure, current-route state, status announcements and validation feedback, input labels, responsive layout, reduced-motion and forced-color treatments, and consistent accessibility statement access. All textbook content, assessment logic, stored progress safeguards and patch scheduling retained.
+
+## Limits and ongoing gate
+Automated tests do not cover the full WCAG standard. Incomplete axe color/ARIA flags were investigated; representative contrast ratios checked. Real NVDA, Narrator, JAWS, VoiceOver and TalkBack human testing, physical-device and complete cross-browser/manual criterion testing, and tagged PDF/UA export assessment remain outstanding. No claim of complete conformance or official certification is made; linked third-party pages are outside the scope. The Baze directory's linked standalone apps were not audited by this release. Continue with ACCESSIBILITY-RELEASE-GATE.md and tests/WCAG-MANUAL-TEST-MATRIX.md.

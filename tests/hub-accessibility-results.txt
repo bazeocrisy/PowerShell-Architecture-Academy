@@ -1,0 +1,30 @@
+index.html @ 1280px: 0 automated violations; 35 rule passes; 1280px document width; manual review: color-contrast
+first tab { active: 'Skip to learning paths', visible: true }
+after skip { tag: 'DIV', id: 'paths', scrollY: 483 }
+next Enter Update Academy →
+spacing { scrollWidth: 1280, viewport: 1280, clipped: [] }
+index.html @ 320px: 0 automated violations; 35 rule passes; 320px document width; manual review: color-contrast
+first tab { active: 'Skip to learning paths', visible: true }
+after skip { tag: 'DIV', id: 'paths', scrollY: 814 }
+next Enter Update Academy →
+spacing { scrollWidth: 320, viewport: 320, clipped: [] }
+study-plan.html @ 1280px: 0 automated violations; 28 rule passes; 1280px document width; manual review: none flagged
+first tab { active: 'Skip to study plan', visible: true }
+after skip { tag: 'MAIN', id: 'study-content', scrollY: 78 }
+next Begin each study session with the daily Patch Intelligence briefing →
+spacing { scrollWidth: 1280, viewport: 1280, clipped: [] }
+study-plan.html @ 320px: 0 automated violations; 28 rule passes; 320px document width; manual review: none flagged
+first tab { active: 'Skip to study plan', visible: true }
+after skip { tag: 'MAIN', id: 'study-content', scrollY: 79 }
+next Begin each study session with the daily Patch Intelligence briefing →
+spacing { scrollWidth: 320, viewport: 320, clipped: [] }
+accessibility.html @ 1280px: 0 automated violations; 28 rule passes; 1280px document width; manual review: none flagged
+first tab { active: 'Skip to accessibility statement', visible: true }
+after skip { tag: 'MAIN', id: 'statement', scrollY: 78 }
+next WCAG 2.2 Level AA
+spacing { scrollWidth: 1280, viewport: 1280, clipped: [] }
+accessibility.html @ 320px: 0 automated violations; 28 rule passes; 320px document width; manual review: none flagged
+first tab { active: 'Skip to accessibility statement', visible: true }
+after skip { tag: 'MAIN', id: 'statement', scrollY: 79 }
+next WCAG 2.2 Level AA
+spacing { scrollWidth: 320, viewport: 320, clipped: [] }
