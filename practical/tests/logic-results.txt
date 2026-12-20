@@ -43,4 +43,4 @@ PASS E01 Release intake and applicability gate
 PASS E02 Build a defensible install wrapper
 PASS E03 Detection, upgrade and rollback design
 PASS E04 Incident diagnosis and release decision
-{"exercises":45,"tasks":148,"code":74,"quizzes":143,"examCases":4,"invalidResponses":true,"retry":true,"examNoHintBeforeSubmission":true,"firstAttempt":true,"persistence":true,"completionGate":true,"originalStatePreserved":true}
+{"exercises":45,"tasks":148,"code":74,"quizzes":143,"examCases":4,"invalidResponses":true,"retry":true,"examNoHintBeforeSubmission":true,"firstAttempt":true,"persistence":true,"completionGate":true,"originalStatePreserved":true,"courseRoutes":true,"criticalSafetyGate":true}

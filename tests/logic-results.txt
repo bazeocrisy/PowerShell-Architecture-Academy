@@ -48,4 +48,4 @@ PASS module 47
 PASS module 48
 PASS module 49
 PASS module 50
-{"modules":50,"tasks":463,"checks":313,"assessment":265,"persistence":true,"reset":true,"certificate":true,"retry":true,"unsupportedRejection":true}
+{"modules":50,"tasks":463,"checks":313,"assessment":265,"persistence":true,"reset":true,"certificate":true,"retry":true,"unsupportedRejection":true,"skipKeepsLesson":true}

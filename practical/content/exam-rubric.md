@@ -48,7 +48,7 @@ Award full points only for observed evidence. Award half for a partly demonstrat
 | Host/context mismatch | Read-only host/identity and path evidence exposes mismatch; approved correction tested. |
 | Failure and log evidence | Chronology, child process result and earliest relevant error documented. |
 
-Use the browser case result to identify gaps. Then demonstrate each result on the personal VM using harmless fixtures. If no actual MSI, no SYSTEM execution, or no Intune tenant is available, mark those scenarios **not executed** instead of inventing evidence. Actual Intune integration readiness requires an appropriately licensed, authorized test tenant and separate real verification. Keep that work outside the employer's environment unless separately authorized.
+The browser assessment additionally requires at least 80% and every designated critical decision correct for each case. It reports missed critical items after submission; an earlier saved numerical pass is re-evaluated against the same critical gate without deleting the attempt history. Use the browser case result to identify gaps. Then demonstrate each result on the personal VM using harmless fixtures. If no actual MSI, no SYSTEM execution, or no Intune tenant is available, mark those scenarios **not executed** instead of inventing evidence. Actual Intune integration readiness requires an appropriately licensed, authorized test tenant and separate real verification. Keep that work outside the employer's environment unless separately authorized.
 
 ## References
 
