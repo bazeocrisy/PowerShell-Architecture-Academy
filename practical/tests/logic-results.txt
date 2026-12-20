@@ -1,0 +1,46 @@
+PASS K01 Build your personal Windows practice environment
+PASS K02 Debug scripts in Visual Studio Code
+PASS K03 Process Monitor: follow file and registry activity
+PASS K04 CMTrace and the Intune log investigation map
+PASS K05 Execution context: inspect LocalSystem safely
+PASS K06 Git and deployment records
+PASS K07 Test native scripts with Pester and PSScriptAnalyzer
+PASS C01 Read before you change
+PASS C02 Portable paths and quoting
+PASS C03 Objects, pipes and precise evidence
+PASS C04 Registry reads and registry views
+PASS C05 Versions that compare correctly
+PASS C06 Functions and reusable parameters
+PASS C07 Log meaningful installation evidence
+PASS C08 Process launch, wait and exit codes
+PASS C09 Catch errors without concealing failures
+PASS C10 Detection scripts with a clean contract
+PASS C11 Idempotent installation preparation
+PASS C12 Test the script before testing the package
+PASS P01 7-Zip: package an MSI end to end
+PASS P02 Notepad++: wrap an EXE installer
+PASS P03 Chrome Enterprise: version-aware deployment
+PASS P04 Microsoft Edge: choose the supported app type
+PASS P05 Visual C++ Redistributable: prerequisite engineering
+PASS P06 .NET Desktop Runtime: distinguish family and architecture
+PASS P07 Microsoft 365 Apps: Office Deployment Tool
+PASS P08 Microsoft Teams: bootstrapper and MSIX provisioning
+PASS P09 Microsoft Windows KB: servicing-aware package
+PASS P10 Custom PowerShell package: complete a safe marker lifecycle
+PASS T01 Successful install, failed detection
+PASS T02 The wrong registry view
+PASS T03 Works as administrator, fails under SYSTEM
+PASS T04 Diagnosing MSI error 1603
+PASS T05 Successful install, restart required (3010)
+PASS T06 The app installs again and again
+PASS T07 Uninstall targets the wrong MSI product
+PASS T08 Silent installer switches and quoted paths
+PASS T09 Missing dependency blocks application installation
+PASS T10 Stale upgrade and version-aware detection
+PASS T11 Detection output and STDERR
+PASS T12 Access denied during installation
+PASS E01 Release intake and applicability gate
+PASS E02 Build a defensible install wrapper
+PASS E03 Detection, upgrade and rollback design
+PASS E04 Incident diagnosis and release decision
+{"exercises":45,"tasks":148,"code":74,"quizzes":143,"examCases":4,"invalidResponses":true,"retry":true,"examNoHintBeforeSubmission":true,"firstAttempt":true,"persistence":true,"completionGate":true,"originalStatePreserved":true}

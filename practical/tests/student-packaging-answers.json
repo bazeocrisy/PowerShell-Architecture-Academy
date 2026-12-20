@@ -1,0 +1,122 @@
+{
+  "P01": {
+    "tasks": [
+      "Start-Process -FilePath msiexec.exe -ArgumentList '/i \"C:\\Lab\\Pkg\\Lab7Zip.msi\" /qn /norestart /l*v \"C:\\Lab\\Logs\\7zip-install.log\"' -Wait -PassThru",
+      1,
+      2
+    ],
+    "assessment": [
+      1,
+      0,
+      2
+    ]
+  },
+  "P02": {
+    "tasks": [
+      "Start-Process -FilePath 'C:\\Lab\\Pkg\\LabNotepad.exe' -ArgumentList '/S' -Wait -PassThru",
+      "(Get-Item -LiteralPath 'C:\\Program Files\\Notepad++\\notepad++.exe').VersionInfo.ProductVersion",
+      1
+    ],
+    "assessment": [
+      0,
+      2,
+      1
+    ]
+  },
+  "P03": {
+    "tasks": [
+      "[version]'900.0.11.0' -ge [version]'900.0.4.0'",
+      2,
+      0
+    ],
+    "assessment": [
+      1,
+      0,
+      2
+    ]
+  },
+  "P04": {
+    "tasks": [
+      2,
+      "[version]'901.4.0.0' -ge [version]'901.0.0.0'",
+      0
+    ],
+    "assessment": [
+      0,
+      0,
+      2
+    ]
+  },
+  "P05": {
+    "tasks": [
+      "[version]'14.100.2.0' -ge [version]'14.100.1.0'",
+      1,
+      "Start-Process -FilePath 'C:\\Lab\\Pkg\\LabVCRedist.x86.exe' -ArgumentList '/install /quiet /norestart /log C:\\Lab\\Logs\\vcredist.log' -Wait -PassThru"
+    ],
+    "assessment": [
+      1,
+      0,
+      2
+    ]
+  },
+  "P06": {
+    "tasks": [
+      "& 'C:\\Program Files\\dotnet\\dotnet.exe' --list-runtimes",
+      2,
+      1
+    ],
+    "assessment": [
+      1,
+      0,
+      2
+    ]
+  },
+  "P07": {
+    "tasks": [
+      1,
+      "& 'C:\\Lab\\ODT\\setup.exe' /configure 'C:\\Lab\\ODT\\configuration.xml'",
+      0
+    ],
+    "assessment": [
+      1,
+      2,
+      0
+    ]
+  },
+  "P08": {
+    "tasks": [
+      "Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -eq 'MSTeams' }",
+      0,
+      2
+    ],
+    "assessment": [
+      1,
+      0,
+      2
+    ]
+  },
+  "P09": {
+    "tasks": [
+      "Get-WindowsPackage -Online | Where-Object { $_.PackageName -eq 'Lab_Cumulative_Update_Training' }",
+      2,
+      1
+    ],
+    "assessment": [
+      1,
+      0,
+      2
+    ]
+  },
+  "P10": {
+    "tasks": [
+      "(Get-Content -LiteralPath 'C:\\Lab\\PracticeApp\\version.txt' -Raw).Trim()",
+      "if ((Get-Content -LiteralPath 'C:\\Lab\\PracticeApp\\version.txt' -Raw).Trim() -eq '3.0.0') { Write-Output 'Detected'; exit 0 } else { exit 1 }",
+      1
+    ],
+    "assessment": [
+      0,
+      1,
+      2
+    ]
+  }
+}

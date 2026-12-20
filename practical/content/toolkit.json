@@ -1,0 +1,1171 @@
+[
+  {
+    "id": "K01",
+    "title": "Build your personal Windows practice environment",
+    "summary": "Create a repeatable, isolated build-and-test workflow without your employer’s endpoints or tenant.",
+    "minutes": 35,
+    "prerequisites": [
+      1,
+      11,
+      13,
+      20
+    ],
+    "teaching": [
+      {
+        "heading": "Two roles, separate evidence",
+        "paragraphs": [
+          "A build VM is a place to organize scripts, source manifests and approved installers. A clean test VM is where you discover whether the same package works without your development files, user settings or previous install history. You do not need two physical machines. Two appropriately licensed Windows virtual machines on a supported personal host give you separation, or one VM with labeled checkpoints can simulate both roles. This course cannot provision your real VM; the steps here are a deliberate personal setup exercise."
+        ]
+      },
+      {
+        "heading": "Isolation, baseline and rollback",
+        "paragraphs": [
+          "On compatible Windows editions and hardware, Hyper-V can create virtual machines with their own disks and OS configuration. Create a clean, fully updated baseline checkpoint before installing practice applications; record Windows edition, architecture, OS build, PowerShell version and username. A checkpoint helps you return to a known configuration, not replace independent backups. Applying one can discard subsequent work, so preserve your code and logs first. Windows Sandbox is a useful disposable alternative when supported; it does not keep software and files after closure. A dedicated VM is preferable for repeatable installation/restart history."
+        ]
+      },
+      {
+        "heading": "Check before you act",
+        "paragraphs": [
+          "Use read-only commands to collect endpoint evidence. Avoid host-folder mappings with write access, production VPN, credentials and work tenant enrollment. If you need a real Intune test eventually, arrange a separate authorized lab tenant, test licensing and explicit permission. For now the provided fictional marker app exercises installation logic without a tenant."
+        ]
+      }
+    ],
+    "visual": [
+      {
+        "label": "Build VM",
+        "detail": "Write and inspect scripts"
+      },
+      {
+        "label": "Clean baseline",
+        "detail": "Record known version and identity"
+      },
+      {
+        "label": "Test VM",
+        "detail": "Install → detect → uninstall"
+      },
+      {
+        "label": "Checkpoint",
+        "detail": "Restore only after saving evidence"
+      }
+    ],
+    "scenario": "A personal test VM must show what OS and architecture you will test. Choose a safe isolation workflow and obtain one property with PowerShell.",
+    "evidence": [
+      {
+        "label": "Illustrative baseline",
+        "text": "Caption: Microsoft Windows 11 Pro\nVersion: 10.0.26100\nOSArchitecture: 64-bit\nPowerShell: 5.1\nRole: stand-alone personal VM"
+      },
+      {
+        "label": "Other machine",
+        "text": "Your actual values will differ. No VM was created by this browser exercise."
+      }
+    ],
+    "tasks": [
+      {
+        "type": "choice",
+        "prompt": "Which machine is best for proving the package works without developer artifacts?",
+        "options": [
+          "The clean test VM",
+          "Only the build VM",
+          "A production endpoint"
+        ],
+        "answer": 0,
+        "hint": "Think about software and source artifacts already present.",
+        "feedback": "Correct: establish reproducibility from a baseline.",
+        "output": "Clean test VM selected."
+      },
+      {
+        "type": "code",
+        "prompt": "Read the operating system Caption using Get-CimInstance and expand Caption with Select-Object.",
+        "starter": "Get-CimInstance ... | Select-Object ...",
+        "answers": [
+          "Get-CimInstance Win32_OperatingSystem | Select-Object -ExpandProperty Caption",
+          "Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object -ExpandProperty Caption"
+        ],
+        "hint": "Read the Win32_OperatingSystem CIM class.",
+        "feedback": "CIM returns an object; expanding its Caption returns the displayed OS name.",
+        "output": "Microsoft Windows 11 Pro"
+      },
+      {
+        "type": "choice",
+        "prompt": "Before restoring a clean checkpoint, what should you preserve?",
+        "options": [
+          "Nothing, a checkpoint is a backup",
+          "Test evidence and source outside the reverted VM",
+          "Only the installation shortcut"
+        ],
+        "answer": 1,
+        "hint": "Restoring can discard newer changes.",
+        "feedback": "Preserve the logs and scripts first.",
+        "output": "Evidence preserved before rollback."
+      }
+    ],
+    "practice": {
+      "steps": [
+        "On your personal computer, verify edition, hardware virtualization support and free disk space using Microsoft’s Hyper-V documentation. Do not enable features on a managed device.",
+        "If supported, create a licensed Windows test VM and install updates. Create a second VM for builds or use the same VM with clearly labeled clean checkpoints.",
+        "Use stand-alone local accounts, keep work identity out, and do not map private writable host folders. Record the OS/build/architecture and PowerShell version.",
+        "Create a clean checkpoint and document its name and date. If using supported Windows Sandbox instead, read its configuration docs and understand its disposable lifetime.",
+        "Download the Academy scripts into the VM only, inspect them and save test logs separately before revert or closure."
+      ],
+      "expected": [
+        "A baseline inventory identifying the test OS, architecture, PowerShell version and role.",
+        "A named clean checkpoint or documented disposable alternative.",
+        "A clear evidence-retention and rollback plan."
+      ],
+      "safety": "Use your own authorized personal device and disposable VM only. Back up valuable data and review host prerequisites before any virtualization change. Never restore a checkpoint containing data you need without first preserving it."
+    },
+    "sources": [
+      {
+        "title": "Create a virtual machine in Hyper-V",
+        "url": "https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/get-started/create-a-virtual-machine-in-hyper-v",
+        "note": "Prerequisites and creation workflow."
+      },
+      {
+        "title": "Using checkpoints",
+        "url": "https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/user-guide/checkpoints",
+        "note": "Checkpoint management."
+      },
+      {
+        "title": "Windows Sandbox",
+        "url": "https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-overview",
+        "note": "Disposable environment and lifetime."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "What does a clean test baseline primarily protect against?",
+        "options": [
+          "False confidence caused by developer artifacts or previous installation state",
+          "All installer errors permanently",
+          "The need to collect logs"
+        ],
+        "answer": 0,
+        "feedback": "Repeatable clean state isolates prior changes."
+      },
+      {
+        "prompt": "What happens on Windows Sandbox closure?",
+        "options": [
+          "The work becomes a host installation",
+          "The temporary environment and unsaved contents are discarded",
+          "The host reboots"
+        ],
+        "answer": 1,
+        "feedback": "Save permitted evidence before closing."
+      },
+      {
+        "prompt": "Should you join your employer’s tenant for these exercises?",
+        "options": [
+          "Yes, immediately",
+          "Only if the course asks",
+          "No; use a separate explicitly authorized environment"
+        ],
+        "answer": 2,
+        "feedback": "No production identity or tenant is needed."
+      }
+    ]
+  },
+  {
+    "id": "K02",
+    "title": "Debug scripts in Visual Studio Code",
+    "summary": "Find a logic bug by inspecting variables and stepping through native PowerShell.",
+    "minutes": 35,
+    "prerequisites": [
+      4,
+      5,
+      8,
+      9,
+      10,
+      37
+    ],
+    "teaching": [
+      {
+        "heading": "Debugging is investigation",
+        "paragraphs": [
+          "An editor is a tool for writing code; a debugger is a tool for observing it while it runs. Visual Studio Code with Microsoft’s PowerShell extension supports a breakpoint that pauses execution at a selected line, inspection of variables and stepping. Ensure the integrated console or launch profile uses the PowerShell edition you intend to target. Windows PowerShell 5.1 and PowerShell 7 are not identical; code that works in one may behave differently in the other."
+        ]
+      },
+      {
+        "heading": "Observe type, not just appearance",
+        "paragraphs": [
+          "Suppose your install decision compares installed version 2.10.0 with minimum 2.9.0. As ordinary strings the comparison can be lexical: the first differing digit might make 2.10.0 appear smaller. Cast both values to System.Version before comparison. Place a breakpoint immediately before the condition, inspect $installed and $minimum, evaluate their GetType().FullName, and step into the decision. The repair is based on evidence, not blindly adding a sleep."
+        ]
+      },
+      {
+        "heading": "Build an evidence habit",
+        "paragraphs": [
+          "Run the same decision with old, equal, newer and malformed inputs. In a real wrapper a casting exception is a meaningful error requiring handling. A correct single test does not establish correctness for all cases. Keep the small failing example and record the corrected output before integrating it."
+        ]
+      }
+    ],
+    "visual": [
+      {
+        "label": "Set breakpoint",
+        "detail": "Pause before comparison"
+      },
+      {
+        "label": "Watch values",
+        "detail": "Inputs and runtime types"
+      },
+      {
+        "label": "Step",
+        "detail": "Observe actual branch"
+      },
+      {
+        "label": "Retest",
+        "detail": "Compare all edge cases"
+      }
+    ],
+    "scenario": "The developer expects 2.10.0 to meet 2.9.0 but their script reports an upgrade required. Investigate what it compares.",
+    "evidence": [
+      {
+        "label": "Broken snippet",
+        "text": "$installed = '2.10.0'\n$minimum = '2.9.0'\nif ($installed -ge $minimum) { 'Current' } else { 'Upgrade required' }"
+      },
+      {
+        "label": "Debugger snapshot",
+        "text": "Installed: System.String\nMinimum: System.String\nBranch output: Upgrade required"
+      }
+    ],
+    "tasks": [
+      {
+        "type": "choice",
+        "prompt": "Where should you pause the script?",
+        "options": [
+          "Inside the installer after success",
+          "Just before the if statement",
+          "After closing the console"
+        ],
+        "answer": 1,
+        "hint": "Inspect the inputs before the branch runs.",
+        "feedback": "Correct. You need to see both values and types before evaluation.",
+        "output": "Breakpoint placed before comparison."
+      },
+      {
+        "type": "code",
+        "prompt": "Write an expression that compares the supplied installed and minimum variables as versions.",
+        "starter": "... -ge ...",
+        "answers": [
+          "[version]$installed -ge [version]$minimum",
+          "([version]$installed) -ge ([version]$minimum)"
+        ],
+        "hint": "Cast both operands to [version].",
+        "feedback": "Version objects compare their numeric parts, so 10 follows 9.",
+        "output": "True"
+      },
+      {
+        "type": "choice",
+        "prompt": "What should the test matrix include?",
+        "options": [
+          "Only the newest version",
+          "Only a formatted display string",
+          "Older, equal, newer and malformed version values"
+        ],
+        "answer": 2,
+        "hint": "Boundary and failure cases reveal hidden bugs.",
+        "feedback": "Correct. Malformed input should be handled instead of hiding an exception.",
+        "output": "Four boundary classes selected."
+      }
+    ],
+    "practice": {
+      "steps": [
+        "Install VS Code and Microsoft’s PowerShell extension from official channels in the personal VM, if permitted; choose the Windows PowerShell session in the extension.",
+        "Create a small .ps1 file using the broken snippet and save it inside your VM. Set a breakpoint before if; start debugging (F5).",
+        "Inspect the variables and evaluate $installed.GetType().FullName in the debugging context.",
+        "Change the condition to typed comparison, rerun with older, equal and newer values, then add try/catch for a malformed input."
+      ],
+      "expected": [
+        "The original incorrect branch reproduced.",
+        "Runtime type identified as System.String before the repair.",
+        "Typed comparison returns correct ordering for legitimate versions; malformed input reports an error rather than claiming success."
+      ],
+      "safety": "Use only a harmless comparison script in your personal VM. Do not enter source secrets or debug a privileged/production process."
+    },
+    "sources": [
+      {
+        "title": "Using Visual Studio Code for PowerShell development",
+        "url": "https://learn.microsoft.com/powershell/scripting/dev-cross-plat/vscode/using-vscode",
+        "note": "Microsoft PowerShell extension debugging."
+      },
+      {
+        "title": "Set-PSBreakpoint",
+        "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/set-psbreakpoint",
+        "note": "Breakpoint concept and tooling."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "What does a breakpoint do?",
+        "options": [
+          "Rewrites the script automatically",
+          "Pauses execution so you can inspect state",
+          "Forces all variables into strings"
+        ],
+        "answer": 1,
+        "feedback": "A debugger pauses; you still decide the fix."
+      },
+      {
+        "prompt": "Which value is newer as a Version object?",
+        "options": [
+          "2.10.0",
+          "2.9.0",
+          "Both are always equal"
+        ],
+        "answer": 0,
+        "feedback": "Ten is greater than nine in the minor segment."
+      },
+      {
+        "prompt": "Why test the intended Windows PowerShell edition?",
+        "options": [
+          "It uses every PowerShell 7 feature",
+          "It disables all errors",
+          "Some modules and behavior differ between editions"
+        ],
+        "answer": 2,
+        "feedback": "Validate the actual target runtime."
+      }
+    ]
+  },
+  {
+    "id": "K03",
+    "title": "Process Monitor: follow file and registry activity",
+    "summary": "Use Sysinternals ProcMon to narrow an installer problem to evidence.",
+    "minutes": 40,
+    "prerequisites": [
+      14,
+      16,
+      17,
+      18,
+      19,
+      20,
+      30
+    ],
+    "teaching": [
+      {
+        "heading": "Observe file, registry and process operations",
+        "paragraphs": [
+          "Process Monitor is a Sysinternals utility that captures activity from the operating system, including file and registry requests and process operations. A large capture can contain ordinary probes with NAME NOT FOUND; a missing optional config file may be expected. The diagnostic task is to find an event linked to the failing process and timestamp, not declare the first unfamiliar entry a root cause. Filter to a known process, then narrow to one path or result and compare success with failure. Capture can require elevation; use only the disposable VM and reviewed official tool."
+        ]
+      },
+      {
+        "heading": "Interpret result and context",
+        "paragraphs": [
+          "ACCESS DENIED means an operation was refused; it does not tell you which ACL, token, application behavior or security control caused the refusal. NAME NOT FOUND means a lookup found no item at that path at that moment. Check the full path, process identity, 32-bit versus 64-bit registry view, and nearby activity before concluding what happened. The process’s own log confirms whether a refused operation was fatal."
+        ]
+      },
+      {
+        "heading": "Keep evidence lean",
+        "paragraphs": [
+          "Start a short capture only while recreating the tested behavior and stop promptly. Clear older events before a new capture, save a sanitized native capture only in your personal lab, and compare with the logs. ProcMon records detailed machine activity, so never upload a real work capture into the Academy."
+        ]
+      }
+    ],
+    "visual": [
+      {
+        "label": "Start capture",
+        "detail": "Reproduce one small action"
+      },
+      {
+        "label": "Filter",
+        "detail": "Process + path + time"
+      },
+      {
+        "label": "Interpret",
+        "detail": "Result and nearby activity"
+      },
+      {
+        "label": "Correlate",
+        "detail": "Match installer log and test result"
+      }
+    ],
+    "scenario": "The fictional DemoSetup process fails at 09:31:12. Which event is worth investigating next?",
+    "evidence": [
+      {
+        "label": "Synthetic ProcMon extract",
+        "text": "09:31:10 DemoSetup.exe RegOpenKey HKLM\\Software\\Fictional\\Config NAME NOT FOUND\n09:31:11 DemoSetup.exe CreateFile C:\\ProgramData\\Fictional\\config.json ACCESS DENIED\n09:31:12 DemoSetup.exe Process Exit SUCCESS"
+      },
+      {
+        "label": "Synthetic wrapper log",
+        "text": "09:31:11 ERROR Failed to create config.json.\n09:31:12 Setup returned failure. “Process Exit SUCCESS” refers to the operation, not the installer code."
+      }
+    ],
+    "tasks": [
+      {
+        "type": "choice",
+        "prompt": "Which event is most directly supported as a failure by the wrapper log?",
+        "options": [
+          "09:31:10 RegOpenKey NAME NOT FOUND",
+          "09:31:11 CreateFile ACCESS DENIED",
+          "09:31:12 Process Exit SUCCESS"
+        ],
+        "answer": 1,
+        "hint": "Compare the path and timestamp with the wrapper log.",
+        "feedback": "The access denial matches the failed write. Investigate the access context, not unrelated probes.",
+        "output": "Evidence correlation matched."
+      },
+      {
+        "type": "code",
+        "prompt": "Write a read-only Test-Path query for the synthetic config path, using -LiteralPath.",
+        "starter": "Test-Path ...",
+        "answers": [
+          "Test-Path -LiteralPath 'C:\\ProgramData\\Fictional\\config.json'",
+          "Test-Path -LiteralPath \"C:\\ProgramData\\Fictional\\config.json\""
+        ],
+        "hint": "Use the exact full path from the capture.",
+        "feedback": "The read-only existence check is one clue; False does not identify the cause of absence.",
+        "output": "False"
+      },
+      {
+        "type": "choice",
+        "prompt": "What is the responsible next investigation?",
+        "options": [
+          "Check identity, access rules and related events",
+          "Disable endpoint security",
+          "Grant Everyone full control"
+        ],
+        "answer": 0,
+        "hint": "The tool observed a symptom, not the policy that caused it.",
+        "feedback": "Review context and authorized access, then correct the package design or configuration.",
+        "output": "Diagnostic next step chosen."
+      }
+    ],
+    "practice": {
+      "steps": [
+        "Obtain Process Monitor from Sysinternals on your isolated VM. Open its filter controls and select the active PowerShell process by process ID or known executable name.",
+        "Use the Academy mock app in a short trace; start capture immediately before a known read/write operation, then stop.",
+        "Filter on the lab root path. Locate a successful marker creation and a later read.",
+        "Compare captured results with activity.log; save only sanitized personal-lab evidence."
+      ],
+      "expected": [
+        "A short capture screenshot or export with process, path, operation and result.",
+        "A written distinction between an expected not-found lookup and failure linked to your script outcome."
+      ],
+      "safety": "ProcMon may need administrative permission and records potentially sensitive machine activity. Use an authorized disposable VM; avoid live employer systems, credentials and security-setting changes."
+    },
+    "sources": [
+      {
+        "title": "Process Monitor",
+        "url": "https://learn.microsoft.com/en-us/sysinternals/downloads/procmon",
+        "note": "Sysinternals capture/filter features."
+      },
+      {
+        "title": "Intune Win32 troubleshooting",
+        "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/troubleshoot-win32",
+        "note": "Correlate application deployment evidence."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "Does every NAME NOT FOUND event mean installation failed?",
+        "options": [
+          "No; evaluate context and logs",
+          "Yes, universally",
+          "Only when the event is blue"
+        ],
+        "answer": 0,
+        "feedback": "Routine probing can miss an optional item."
+      },
+      {
+        "prompt": "What does ACCESS DENIED establish by itself?",
+        "options": [
+          "Which antivirus to disable",
+          "A request failed due to access",
+          "The exact ACL fix"
+        ],
+        "answer": 1,
+        "feedback": "Investigate identity and authorized access before deciding what to change."
+      },
+      {
+        "prompt": "How should you capture a reproducible problem?",
+        "options": [
+          "Capture the entire endpoint all day",
+          "Upload production captures",
+          "Use a short filtered capture in your lab and correlate timestamps"
+        ],
+        "answer": 2,
+        "feedback": "Limit evidence to the relevant test."
+      }
+    ]
+  },
+  {
+    "id": "K04",
+    "title": "CMTrace and the Intune log investigation map",
+    "summary": "Select the right log and follow a case across deployment phases.",
+    "minutes": 35,
+    "prerequisites": [
+      30,
+      33,
+      34,
+      41,
+      42,
+      44,
+      46
+    ],
+    "teaching": [
+      {
+        "heading": "Read the right log",
+        "paragraphs": [
+          "CMTrace is Microsoft’s Configuration Manager log viewer. It supports reading ordinary text and structured Configuration Manager logs, including highlighting and live updates. In Intune-managed Windows clients, the management extension log directory is typically under ProgramData at Microsoft\\IntuneManagementExtension\\Logs. Individual files represent different responsibilities. IntuneManagementExtension.log is a starting point for check-in, policy and reporting; AppWorkload.log is useful for Win32 deployment events; AppActionProcessor.log covers app detection/applicability; AgentExecutor.log covers PowerShell execution; HealthScripts.log relates to remediation workflows. These are investigative starting points, not promises each event occurs in only one file."
+        ]
+      },
+      {
+        "heading": "Make a timeline",
+        "paragraphs": [
+          "Choose an application identity and deployment attempt. Compare timestamps using the same time zone; follow the sequence from applicability to installation to post-install detection. Review the original installer return code and wrapper log; successful MSI return does not always establish application presence. If the code is 3010, recognize success with reboot required, but inspect how Intune maps that code for the actual package. Detection script output is a separate contract."
+        ]
+      },
+      {
+        "heading": "Apply a disciplined method",
+        "paragraphs": [
+          "First record the evidence without changing the machine; then develop a hypothesis, test it in an isolated environment, fix only what is needed and re-test. Keep actual evidence and hypothesis separate. AI-generated log examples in this course are deliberately synthetic and abbreviated; real logs will not always have the same formatting or labels."
+        ]
+      }
+    ],
+    "visual": [
+      {
+        "label": "Assignment",
+        "detail": "Main IME activity"
+      },
+      {
+        "label": "Applicability",
+        "detail": "AppActionProcessor"
+      },
+      {
+        "label": "Install",
+        "detail": "AppWorkload + installer"
+      },
+      {
+        "label": "Detection",
+        "detail": "AppActionProcessor + script"
+      },
+      {
+        "label": "Report",
+        "detail": "Main IME evidence"
+      }
+    ],
+    "scenario": "The following synthetic timeline indicates the install process finished, but Intune has not marked the app detected. Identify the next log and inspect a safe local excerpt.",
+    "evidence": [
+      {
+        "label": "AppWorkload.log (synthetic)",
+        "text": "10:00:03 App Mock-417 installation started\n10:00:11 Installer exit code 0"
+      },
+      {
+        "label": "AppActionProcessor.log (synthetic)",
+        "text": "10:00:12 App Mock-417 detection evaluated: false"
+      },
+      {
+        "label": "Installer log (synthetic)",
+        "text": "10:00:11 Setup completed, code 0. No evidence of fatal installer error."
+      }
+    ],
+    "tasks": [
+      {
+        "type": "choice",
+        "prompt": "Which log is most relevant to the next detection investigation?",
+        "options": [
+          "HealthScripts.log",
+          "AppActionProcessor.log",
+          "A current browser history file"
+        ],
+        "answer": 1,
+        "hint": "The installation event and detection event are different.",
+        "feedback": "Correct. Review detection/applicability and correlate with the workload timeline.",
+        "output": "Detection log selected."
+      },
+      {
+        "type": "code",
+        "prompt": "Read the last 20 lines of a copied synthetic file at C:\\Lab\\AppActionProcessor.log.",
+        "starter": "Get-Content ... -Tail ...",
+        "answers": [
+          "Get-Content -LiteralPath 'C:\\Lab\\AppActionProcessor.log' -Tail 20",
+          "Get-Content -Path 'C:\\Lab\\AppActionProcessor.log' -Tail 20",
+          "Get-Content -LiteralPath \"C:\\Lab\\AppActionProcessor.log\" -Tail 20"
+        ],
+        "hint": "Get-Content has a Tail parameter.",
+        "feedback": "A bounded read helps avoid scanning an entire log.",
+        "output": "10:00:12 App Mock-417 detection evaluated: false"
+      },
+      {
+        "type": "choice",
+        "prompt": "What can you conclude from the evidence so far?",
+        "options": [
+          "The installer reported success but detection failed",
+          "The app is definitely installed correctly",
+          "The installer must have returned 1603"
+        ],
+        "answer": 0,
+        "hint": "Separate the two observed results.",
+        "feedback": "Correct. Inspect actual detection rules and installed state before deciding whether install truly failed.",
+        "output": "Evidence-based conclusion recorded."
+      }
+    ],
+    "practice": {
+      "steps": [
+        "Open a saved, fictional sample log in CMTrace if you have it from a supported Microsoft distribution, or use a text editor/PowerShell Get-Content.",
+        "Mark the app ID, timestamps, exit code and detection result from the evidence above.",
+        "Using the mock library, run a detection before and after install and inspect activity.log. Compare your own timestamps with the chronology.",
+        "Write a hypothesis and next non-mutating check for each observed symptom."
+      ],
+      "expected": [
+        "A chronology distinguishing installer outcome, detection status and app reporting.",
+        "A clear next evidence source and safe diagnostic command."
+      ],
+      "safety": "Do not collect work IME logs for this course; they may include system or user information. CMTrace is optional; PowerShell can read local text. No copying security exclusions or changing managed configuration."
+    },
+    "sources": [
+      {
+        "title": "CMTrace",
+        "url": "https://learn.microsoft.com/en-us/intune/configmgr/core/support/cmtrace",
+        "note": "Supported Microsoft log viewer."
+      },
+      {
+        "title": "Understand Intune Management Extension",
+        "url": "https://learn.microsoft.com/en-us/intune/intune-service/apps/intune-management-extension",
+        "note": "Log names and roles."
+      },
+      {
+        "title": "Troubleshoot Win32 apps",
+        "url": "https://learn.microsoft.com/en-us/intune/app-management/deployment/troubleshoot-win32",
+        "note": "Win32 diagnostic workflow."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "Which log covers Win32 management activity?",
+        "options": [
+          "AppWorkload.log",
+          "HealthScripts.log only",
+          "Windows hosts file"
+        ],
+        "answer": 0,
+        "feedback": "Start with AppWorkload for deployment events."
+      },
+      {
+        "prompt": "What is the best evidence of why an MSI returned an error?",
+        "options": [
+          "The app’s marketing page",
+          "The associated detailed installation log",
+          "A registry key name alone"
+        ],
+        "answer": 1,
+        "feedback": "Correlate MSI logs with return codes and the wrapper."
+      },
+      {
+        "prompt": "What does installer code 0 guarantee in the sample?",
+        "options": [
+          "The app is detected",
+          "Intune assignment succeeded",
+          "The installer reported success; detection is separate"
+        ],
+        "answer": 2,
+        "feedback": "Do not substitute one contract for another."
+      }
+    ]
+  },
+  {
+    "id": "K05",
+    "title": "Execution context: inspect LocalSystem safely",
+    "summary": "Observe identity and environment differences using local-only authorized VM tooling.",
+    "minutes": 30,
+    "prerequisites": [
+      13,
+      14,
+      15,
+      18,
+      20,
+      35,
+      42
+    ],
+    "teaching": [
+      {
+        "heading": "SYSTEM is not your interactive user",
+        "paragraphs": [
+          "Intune Win32 configuration can use system or user install behavior. A process running as LocalSystem has a distinct local identity, token, environment, profile and access compared with your standard interactive account. Mapped drives, profile-dependent files and HKCU may refer to different resources. Architecture is a separate issue: being SYSTEM does not force a process to run in native 64-bit PowerShell. Test the exact intended bitness and context separately."
+        ]
+      },
+      {
+        "heading": "Observe, do not modify",
+        "paragraphs": [
+          "Microsoft Sysinternals PsExec supports starting a local process as SYSTEM when used by an authorized administrator. Use it only locally in an isolated disposable VM with no production credentials. For this beginner exercise we launch a read-only identity query; no remote computer argument, interactive SYSTEM shell, security changes, registry writes or install commands are required. The browser’s output is synthetic. Running it on your employer’s device is outside the course."
+        ]
+      },
+      {
+        "heading": "Evidence explains a mismatch",
+        "paragraphs": [
+          "When an installer works in a user session but fails under SYSTEM, look for an assumption about user profile files, mapped drives, environment expansion, current directory or permissions. Use machine-appropriate paths where required, and use script-relative source paths instead of current working directory. Keep access rules least-privileged; do not weaken security as a debugging shortcut."
+        ]
+      }
+    ],
+    "visual": [
+      {
+        "label": "Interactive user",
+        "detail": "User profile, user token"
+      },
+      {
+        "label": "SYSTEM",
+        "detail": "Different token and profile"
+      },
+      {
+        "label": "Process bitness",
+        "detail": "Independent of identity"
+      },
+      {
+        "label": "Compare",
+        "detail": "Read before changing"
+      }
+    ],
+    "scenario": "A fictional package searches the current user’s Downloads folder under SYSTEM. Identify the context with a read-only command.",
+    "evidence": [
+      {
+        "label": "User context (synthetic)",
+        "text": "Identity: LABPC\\Learner\nUSERPROFILE: C:\\Users\\Learner"
+      },
+      {
+        "label": "SYSTEM context (synthetic)",
+        "text": "Identity: nt authority\\system\nUSERPROFILE: C:\\Windows\\System32\\config\\systemprofile"
+      },
+      {
+        "label": "Observed symptom",
+        "text": "A script-relative source file exists, but the package mistakenly searches the current process profile."
+      }
+    ],
+    "tasks": [
+      {
+        "type": "code",
+        "prompt": "Enter the built-in read-only Windows command that prints the current identity.",
+        "starter": "",
+        "answers": [
+          "whoami",
+          "whoami.exe"
+        ],
+        "hint": "The command name asks “who am I?”",
+        "feedback": "Correct. This identifies the principal associated with the process token.",
+        "output": "nt authority\\system"
+      },
+      {
+        "type": "choice",
+        "prompt": "Why does USERPROFILE differ?",
+        "options": [
+          "SYSTEM has its own environment/profile context",
+          "SYSTEM always uses the signed-in user’s profile",
+          "The folder name proves the OS is 32-bit"
+        ],
+        "answer": 0,
+        "hint": "Identity and profile context are related.",
+        "feedback": "Correct. Do not assume the interactive user’s Downloads path exists in system context.",
+        "output": "Context mismatch explained."
+      },
+      {
+        "type": "choice",
+        "prompt": "What is a better source location within a packaged script?",
+        "options": [
+          "An arbitrary user mapped Z: drive",
+          "A script-relative trusted file using $PSScriptRoot",
+          "The signed-in user Downloads folder always"
+        ],
+        "answer": 1,
+        "hint": "Source payload lives with the script in this scenario.",
+        "feedback": "Use a known packaged source path, and validate that it exists.",
+        "output": "Source assumption corrected."
+      }
+    ],
+    "practice": {
+      "steps": [
+        "In your own disposable VM, run whoami from a normal user terminal and record the local identity. Read $env:USERPROFILE and [Environment]::Is64BitProcess.",
+        "Optional only if you are the authorized administrator of the VM: obtain PsExec from official Sysinternals, review its terms, then open the elevated terminal. Run a local read-only command such as .\\PsExec64.exe -s whoami.exe (select the actual binary appropriate for your VM). Do not add a remote target or start an interactive SYSTEM shell.",
+        "If the tool or security policy blocks this, stop and use the supplied simulated evidence instead. Never disable endpoint protection.",
+        "Compare identities and explain why a user profile path is not a reliable package-source path. Exit the elevated terminal."
+      ],
+      "expected": [
+        "Normal-user and optional SYSTEM identity evidence in the VM; simulated evidence accepted if elevation is unavailable.",
+        "Explanation of a source-path and execution-context failure without changing any security settings."
+      ],
+      "safety": "Local personal disposable Windows VM only with explicit administrative authority. PsExec is optional and may create a temporary local service. Do not run it on work systems, across the network, or use it to bypass a security control. Do not use SYSTEM to run the Academy mock library."
+    },
+    "sources": [
+      {
+        "title": "PsExec",
+        "url": "https://learn.microsoft.com/en-us/sysinternals/downloads/psexec",
+        "note": "Local process execution and SYSTEM switch."
+      },
+      {
+        "title": "whoami",
+        "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/whoami",
+        "note": "Current principal information."
+      },
+      {
+        "title": "Add Win32 apps",
+        "url": "https://learn.microsoft.com/intune/app-management/deployment/add-win32",
+        "note": "Application installation behavior."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "Is executing as SYSTEM equivalent to running as a signed-in administrator?",
+        "options": [
+          "Yes",
+          "No; identity/profile/access context differs",
+          "Only if you use PowerShell 7"
+        ],
+        "answer": 1,
+        "feedback": "Compare the process token and applicable environment."
+      },
+      {
+        "prompt": "Does SYSTEM guarantee a 64-bit process?",
+        "options": [
+          "No",
+          "Yes",
+          "Only if CMD opens first"
+        ],
+        "answer": 0,
+        "feedback": "Bitness and identity are separate properties."
+      },
+      {
+        "prompt": "What should you do if PsExec is blocked by policy?",
+        "options": [
+          "Disable protections",
+          "Try a remote target",
+          "Stop and use the synthetic evidence or request authorized help"
+        ],
+        "answer": 2,
+        "feedback": "Respect the policy boundary."
+      }
+    ]
+  },
+  {
+    "id": "K06",
+    "title": "Git and deployment records",
+    "summary": "Track source changes and a reproducible package test record.",
+    "minutes": 30,
+    "prerequisites": [
+      10,
+      21,
+      23,
+      29,
+      40,
+      49
+    ],
+    "teaching": [
+      {
+        "heading": "Version control is not version detection",
+        "paragraphs": [
+          "Windows can report the installed application version; Git records the development history of your scripts. These versions answer different questions. A clean commit records what source content went through a test, but it is not alone proof that an installer or detection rule is correct. Git can help you compare changes, create a rollback branch and trace a known tested script revision. A local repository does not need a GitHub account or network connection."
+        ]
+      },
+      {
+        "heading": "Keep the deployment evidence with code",
+        "paragraphs": [
+          "Represent install, detect, uninstall, logs and requirements as small reviewed components. Record the product’s official source URL, intended version and installer SHA256 hash, the install and uninstall parameters taken from official documentation, the architecture, detection truth conditions and return-code/reboot policy. Preserve the lab test matrix, but keep private data out of commits. The source hash helps establish what file you tested; it does not establish trust by itself."
+        ]
+      },
+      {
+        "heading": "Review before committing",
+        "paragraphs": [
+          "The basic Git workflow separates changed working files, staged files and commits. Use git status and git diff to inspect; git add selects files explicitly. A commit is a local snapshot, not a deployment. Never put customer data, passwords, enrollment material or copied work logs into Git, even in a private repository."
+        ]
+      }
+    ],
+    "visual": [
+      {
+        "label": "Working files",
+        "detail": "Edit and inspect"
+      },
+      {
+        "label": "Staged files",
+        "detail": "Select changes"
+      },
+      {
+        "label": "Commit",
+        "detail": "Record a snapshot"
+      },
+      {
+        "label": "Test record",
+        "detail": "Tie evidence to exact commit"
+      }
+    ],
+    "scenario": "You changed Detect.ps1 to compare versions numerically, but have not committed it. Choose read-only Git observations before creating a revision.",
+    "evidence": [
+      {
+        "label": "Synthetic git status",
+        "text": "On branch main\nChanges not staged for commit:\n  modified: Detect.ps1"
+      },
+      {
+        "label": "Example test plan",
+        "text": "Absent → detect false; old → false; equal → true; newer → true; malformed → false."
+      }
+    ],
+    "tasks": [
+      {
+        "type": "code",
+        "prompt": "Enter the Git command that shows unstaged file differences.",
+        "starter": "git ...",
+        "answers": [
+          "git diff"
+        ],
+        "hint": "The command compares your working tree with the staged version.",
+        "feedback": "Review the actual patch before committing any change.",
+        "output": "- if ($value -ge $minimum)\n+ if ([version]$value -ge [version]$minimum)"
+      },
+      {
+        "type": "choice",
+        "prompt": "Which documents tie the commit to reproducible packaging?",
+        "options": [
+          "Readme with a product photo only",
+          "Deployment record with source hash, commands and test evidence",
+          "No documentation because version control proves success"
+        ],
+        "answer": 1,
+        "hint": "A commit snapshot does not prove the observed result.",
+        "feedback": "Record why the exact revision was judged suitable.",
+        "output": "Deployment record selected."
+      },
+      {
+        "type": "choice",
+        "prompt": "What should never be put in the repository?",
+        "options": [
+          "A fictional test manifest",
+          "An explanation of the script",
+          "Work tenant secrets or raw production logs"
+        ],
+        "answer": 2,
+        "hint": "Git history can preserve deleted data.",
+        "feedback": "Keep sensitive or production information out from the start.",
+        "output": "Repository boundary confirmed."
+      }
+    ],
+    "practice": {
+      "steps": [
+        "In your personal VM, install Git from an approved source if needed. Create a new local repository in a folder containing only copies of Academy source files.",
+        "Use git status and git diff. Change a harmless comment, then inspect the diff and stage only your chosen file.",
+        "Commit with a descriptive message using your personal lab identity; no push is required.",
+        "Fill in Docs/Deployment-Record.md using actual mock package test results, record the commit ID using git rev-parse HEAD, and keep the logs local."
+      ],
+      "expected": [
+        "One local commit with a meaningful descriptive message and no private data.",
+        "One deployment record linked to the commit, explaining test outcomes and limitations."
+      ],
+      "safety": "Use a local personal lab repository only. Do not clone, transfer or push employer scripts, raw endpoint logs or secrets. Git commit is not authorization to deploy."
+    },
+    "sources": [
+      {
+        "title": "Introduction to Git",
+        "url": "https://learn.microsoft.com/en-us/training/modules/intro-to-git/",
+        "note": "Version control fundamentals."
+      },
+      {
+        "title": "Prepare Win32 app content",
+        "url": "https://learn.microsoft.com/en-us/intune/intune-service/apps/apps-win32-prepare",
+        "note": "Official packaging process."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "What does a commit record?",
+        "options": [
+          "A source snapshot and history",
+          "The current Intune device inventory",
+          "An application’s return code"
+        ],
+        "answer": 0,
+        "feedback": "A source snapshot must still be tested."
+      },
+      {
+        "prompt": "Which command reviews unstaged changes?",
+        "options": [
+          "git push",
+          "git diff",
+          "git commit"
+        ],
+        "answer": 1,
+        "feedback": "Inspect before staging."
+      },
+      {
+        "prompt": "Why retain a test record?",
+        "options": [
+          "It proves every future install automatically",
+          "It replaces official vendor docs",
+          "It connects actual observed evidence to one source revision"
+        ],
+        "answer": 2,
+        "feedback": "Reproducibility requires both source and evidence."
+      }
+    ]
+  },
+  {
+    "id": "K07",
+    "title": "Test native scripts with Pester and PSScriptAnalyzer",
+    "summary": "Use automated assertions plus best-practice analysis, then verify behavior in a real VM.",
+    "minutes": 40,
+    "prerequisites": [
+      6,
+      8,
+      9,
+      10,
+      31,
+      35,
+      36,
+      37,
+      40,
+      49
+    ],
+    "teaching": [
+      {
+        "heading": "Two different kinds of testing",
+        "paragraphs": [
+          "Pester is a PowerShell test framework; a test calls code with specific input and asserts expected output. PSScriptAnalyzer is a static analysis module; it inspects script text and emits diagnostic warnings and errors from selected rules. A static checker does not execute an installer. Pester tests only the paths and conditions you cover. Both are useful before a real VM integration test; neither alone proves that an Intune package will deploy."
+        ]
+      },
+      {
+        "heading": "Design testable functions",
+        "paragraphs": [
+          "Separate pure comparisons, paths, log functions and decision logic from installer execution. In the supplied library, Test-AcademyVersion accepts a string and a minimum Version object. A legitimate newer value returns true, an older value returns false, and malformed input is treated as false. Pester tests assert those cases. Try a boundary where text sorting disagrees with numeric version ordering and a malformed version. If a test exposes an actual defect, correct the function first and re-run the tests."
+        ]
+      },
+      {
+        "heading": "Review results and consider PSADT later",
+        "paragraphs": [
+          "Run a version-appropriate Pester 5 test suite in a disposable VM and review the diagnostic output of PSScriptAnalyzer. A warning can be a meaningful safety signal or require contextual review. Do not automatically suppress rules. PSAppDeployToolkit is a community framework for standardizing application deployment; evaluate its current version, docs and compatibility only after you understand the native implementation. It is not required for this course or a substitute for official Intune detection/return-code guidance."
+        ]
+      }
+    ],
+    "visual": [
+      {
+        "label": "Write function",
+        "detail": "Small pure decision"
+      },
+      {
+        "label": "Pester",
+        "detail": "Assert expected cases"
+      },
+      {
+        "label": "ScriptAnalyzer",
+        "detail": "Review static diagnostics"
+      },
+      {
+        "label": "VM test",
+        "detail": "Actual lifecycle evidence"
+      }
+    ],
+    "scenario": "The script version logic looks plausible. You need to test an older and newer version and run a code review tool.",
+    "evidence": [
+      {
+        "label": "Function contract",
+        "text": "Test-AcademyVersion -Installed <string> -Minimum <version> returns true only if the parsed installed version is at least the minimum."
+      },
+      {
+        "label": "Synthetic test summary",
+        "text": "4 version cases, 2 path boundary cases; sample expected all pass, but browser cannot run Pester."
+      },
+      {
+        "label": "Installed optional tools",
+        "text": "Only use a verified official Pester v5 and PSScriptAnalyzer release in your disposable VM."
+      }
+    ],
+    "tasks": [
+      {
+        "type": "code",
+        "prompt": "Enter the command to run the Pester 5 tests under the Tests folder with detailed output.",
+        "starter": "Invoke-Pester ...",
+        "answers": [
+          "Invoke-Pester -Path .\\Tests -Output Detailed",
+          "Invoke-Pester -Path './Tests' -Output Detailed",
+          "Invoke-Pester -Path '.\\Tests' -Output Detailed"
+        ],
+        "hint": "Use Invoke-Pester, -Path and -Output Detailed.",
+        "feedback": "This selects the test folder and requests detailed reporting. This is a synthetic output, not actual Pester execution.",
+        "output": "Synthetic expected: Tests Passed: 6, Failed: 0"
+      },
+      {
+        "type": "choice",
+        "prompt": "Which tool reviews a PowerShell script without executing the installer?",
+        "options": [
+          "CMTrace only",
+          "PSScriptAnalyzer",
+          "Windows Sandbox itself"
+        ],
+        "answer": 1,
+        "hint": "Look for static analysis.",
+        "feedback": "Correct. Inspect warnings and decide whether a change is required.",
+        "output": "Static analysis tool selected."
+      },
+      {
+        "type": "code",
+        "prompt": "Write the PSScriptAnalyzer command to analyze all scripts below your current lab directory recursively.",
+        "starter": "Invoke-ScriptAnalyzer ...",
+        "answers": [
+          "Invoke-ScriptAnalyzer -Path . -Recurse",
+          "Invoke-ScriptAnalyzer -Path '.' -Recurse"
+        ],
+        "hint": "Use Invoke-ScriptAnalyzer and -Recurse.",
+        "feedback": "A warning is a review item; a clean check still does not prove runtime behavior.",
+        "output": "Illustrative output: analysis completed; inspect any diagnostic rows returned on your VM."
+      }
+    ],
+    "practice": {
+      "steps": [
+        "Inspect the Academy scripts and Pester tests from the starter library. Install only approved official module versions if needed using their official documentation; use Pester 5 (not the inbox Pester 3).",
+        "Check installed versions with Get-Module -ListAvailable Pester,PSScriptAnalyzer, then import the intended versions in Windows PowerShell 5.1.",
+        "Run Invoke-Pester -Path .\\Tests -Output Detailed, then run Invoke-ScriptAnalyzer -Path . -Recurse. Read each returned warning and record the decision; do not blindly suppress.",
+        "Follow the README to perform clean install, detect, re-install, uninstall and repair in a unique personal VM temp sandbox. Record true runtime outcomes separately from simulated course scores."
+      ],
+      "expected": [
+        "A real Pester result (or a documented reason the optional tool is unavailable) and reviewed static diagnostics.",
+        "Manual lifecycle evidence proving behavior in the lab rather than assuming it from code checks."
+      ],
+      "safety": "Optional tool installation is a separate authorized action on a personal disposable VM. Review official publisher, versions and trust policy. Do not bypass execution restrictions. Do not use the starter code on Intune production devices."
+    },
+    "sources": [
+      {
+        "title": "PSScriptAnalyzer overview",
+        "url": "https://learn.microsoft.com/en-us/powershell/utility-modules/psscriptanalyzer/overview",
+        "note": "Static analysis and supported runtimes."
+      },
+      {
+        "title": "Pester quick start",
+        "url": "https://pester.dev/docs/v5/quick-start",
+        "note": "Official Pester test syntax."
+      },
+      {
+        "title": "PSAppDeployToolkit introduction",
+        "url": "https://psappdeploytoolkit.com/docs/introduction",
+        "note": "Optional framework and scope."
+      },
+      {
+        "title": "Add Win32 apps",
+        "url": "https://learn.microsoft.com/intune/app-management/deployment/add-win32",
+        "note": "Runtime requirements and detection rules."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "What should an automated version test assert for installed 2.10 and minimum 2.9?",
+        "options": [
+          "False, text sorting wins",
+          "True, numeric version comparison",
+          "The result is an installer code"
+        ],
+        "answer": 1,
+        "feedback": "Compare typed versions."
+      },
+      {
+        "prompt": "What does a clean script analysis report prove?",
+        "options": [
+          "Only that no configured rule reported a diagnostic",
+          "Every app install will succeed",
+          "The code has run as SYSTEM"
+        ],
+        "answer": 0,
+        "feedback": "Static rules are not real execution."
+      },
+      {
+        "prompt": "When do you add PSAppDeployToolkit?",
+        "options": [
+          "Before learning any commands",
+          "Instead of writing detection",
+          "When native deployment concepts are understood and framework fit is evaluated"
+        ],
+        "answer": 2,
+        "feedback": "Use it as an optional framework, not a required shortcut."
+      }
+    ]
+  }
+]

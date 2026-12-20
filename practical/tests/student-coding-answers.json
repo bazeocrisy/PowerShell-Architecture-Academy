@@ -1,0 +1,14 @@
+{
+ "C01":{"tasks":["Get-Command Get-Service","Get-Help Get-Service -Examples","Get-Service -Name Spooler"],"assessment":[1,1,1]},
+ "C02":{"tasks":["Join-Path -Path $PSScriptRoot -ChildPath 'Installer Files\\Viewer.msi'","Test-Path -LiteralPath $setup -PathType Leaf",1],"assessment":[0,1,1]},
+ "C03":{"tasks":["Get-Service | Where-Object { $_.Status -eq 'Running' }","$running | Select-Object Name, Status",1],"assessment":[1,0,0]},
+ "C04":{"tasks":["Get-ItemPropertyValue -LiteralPath $key -Name DisplayVersion","[Environment]::Is64BitProcess",1],"assessment":[1,0,1]},
+ "C05":{"tasks":["[version]'2.10.0' -ge [version]'2.9.0'","($installed.Major -eq 2) -and ($installed -ge $minimum)",1],"assessment":[1,1,1]},
+ "C06":{"tasks":["function Test-LabVersion { param([version]$Installed, [version]$Minimum) $Installed -ge $Minimum }","Test-LabVersion -Installed '2.10.0' -Minimum '2.9.0'",1],"assessment":[0,1,1]},
+ "C07":{"tasks":["$line = '{0} [{1}] {2}' -f (Get-Date -Format o), $Level, $Message","Add-Content -LiteralPath $LogFile -Value $line -ErrorAction Stop",1],"assessment":[0,1,2]},
+ "C08":{"tasks":["$p = Start-Process -FilePath cmd.exe -ArgumentList '/c exit 7' -Wait -PassThru","$p.ExitCode",1],"assessment":[0,1,1]},
+ "C09":{"tasks":["-ErrorAction Stop","try { Get-Item -LiteralPath $path -ErrorAction Stop | Out-Null; 'Found' } catch { 'Read failed' }",1],"assessment":[1,0,1]},
+ "C10":{"tasks":["$filePresent -and ($versionFound -ge $minimum)","if ($filePresent -and ($versionFound -ge $minimum)) { Write-Output 'Detected'; exit 0 } else { exit 1 }",0],"assessment":[1,1,0]},
+ "C11":{"tasks":["Test-Path -LiteralPath $dir -PathType Container -ErrorAction Stop","if (-not (Test-Path -LiteralPath $dir -PathType Container -ErrorAction Stop)) { New-Item -Path $dir -ItemType Directory -ErrorAction Stop | Out-Null }",1],"assessment":[1,1,1]},
+ "C12":{"tasks":["Invoke-ScriptAnalyzer -Path $scriptFile","(Test-LabVersion -Installed '2.8.0' -Minimum '2.9.0') | Should -BeFalse","(Test-LabVersion -Installed '2.9.0' -Minimum '2.9.0') | Should -BeTrue"],"assessment":[0,0,1]}
+}

@@ -1,0 +1,24 @@
+# Application deployment record — fill in on your personal lab only
+- Application name, vendor and verified official download URL:
+- Version, product identity, architecture, scope:
+- Installer format and SHA256 hash:
+- Documentation URL for silent install/uninstall (never guess switches):
+- Installer command and arguments:
+- Expected exit codes and reboot interpretation:
+- Detection evidence (file, registry view, MSI, version):
+- Requirement evidence and comparison:
+- Uninstall command and product identity:
+- Logging location and how to correlate timestamps:
+- Dependency / upgrade / supersedence approach:
+- Rollback plan (approved vendor method, test VM checkpoint):
+- Test matrix and actual (not assumed) result:
+  - clean installation:
+  - already installed:
+  - older install:
+  - newer version:
+  - installation failure:
+  - absent state:
+  - uninstall / reinstall:
+  - restart required:
+  - execution context and bitness:
+- Known limits, sign-off, Git commit or script version:

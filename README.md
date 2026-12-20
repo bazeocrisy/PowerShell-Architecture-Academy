@@ -15,3 +15,11 @@ An original independent personal study course for endpoint administrators. Five 
 Edit the numbered `content/*.json` files, then run `node tests/validate.cjs` to validate and build the five phase bundles referenced by the site. Run `node tests/logic.cjs` to exercise the production application handlers using an offline DOM adapter. The `tests/student.cjs` browser regression requires Playwright and its Chromium browser (or set CHROMIUM_PATH). See the audit for executed and unexecuted tests.
 
 The course paraphrases and explains public Microsoft documentation in original language. References are linked in each section. Microsoft product names are used descriptively; this site is not affiliated with Microsoft.
+
+## Practical Engineering Labs
+
+Open [the practical workspace](practical/index.html) after or during the textbook course. It contains separate personal VM/tool guides, coding exercises, application packaging projects, troubleshooting cases and independently scored assessment case files. The original 50 module JSON files, generated phase bundles and original progress engine are unchanged.
+
+Optional [starter library](practical/scripts/README.md) contains a deliberately fictional, temp-folder-only application marker exercise and Pester examples. It does not install real applications, change registry/services or contact Intune. Review the safety instructions before any local execution on a disposable personal Windows VM.
+
+Rebuild practical data: `node practical/tests/validate.cjs`. Run functional checks: `node practical/tests/logic.cjs`. Review the [practical release audit](practical/AUDIT.md) for scope and limitations.

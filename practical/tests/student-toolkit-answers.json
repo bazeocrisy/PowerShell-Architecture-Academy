@@ -1,0 +1,9 @@
+{
+"K01":{"tasks":[0,"Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object -ExpandProperty Caption",1],"assessment":[0,1,2]},
+"K02":{"tasks":[1,"[version]$installed -ge [version]$minimum",2],"assessment":[1,0,2]},
+"K03":{"tasks":[1,"Test-Path -LiteralPath 'C:\\ProgramData\\Fictional\\config.json'",0],"assessment":[0,1,2]},
+"K04":{"tasks":[1,"Get-Content -LiteralPath 'C:\\Lab\\AppActionProcessor.log' -Tail 20",0],"assessment":[0,1,2]},
+"K05":{"tasks":["whoami",0,1],"assessment":[1,0,2]},
+"K06":{"tasks":["git diff",1,2],"assessment":[0,1,2]},
+"K07":{"tasks":["Invoke-Pester -Path .\\Tests -Output Detailed",1,"Invoke-ScriptAnalyzer -Path . -Recurse"],"assessment":[1,0,2]}
+}

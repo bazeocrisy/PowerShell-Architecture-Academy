@@ -1,0 +1,71 @@
+{
+  "E01": {
+    "tasks": [
+      "Get-FileHash -LiteralPath 'C:\\Lab\\Acme Audit Viewer\\Source\\Viewer.msi' -Algorithm SHA256",
+      "Get-AuthenticodeSignature -LiteralPath 'C:\\Lab\\Acme Audit Viewer\\Source\\Viewer.msi'",
+      1,
+      2,
+      3
+    ],
+    "assessment": [
+      1,
+      2,
+      0,
+      2,
+      0
+    ]
+  },
+  "E02": {
+    "tasks": [
+      "New-Item -ItemType Directory -Path $logDir -Force -ErrorAction Stop | Out-Null",
+      "$arguments = '/i \"{0}\" /qn /norestart /L*v \"{1}\"' -f $msiPath, $logPath",
+      "$process = Start-Process -FilePath msiexec.exe -ArgumentList $arguments -Wait -PassThru -ErrorAction Stop",
+      2,
+      "exit $process.ExitCode",
+      0
+    ],
+    "assessment": [
+      1,
+      2,
+      0,
+      1,
+      2
+    ]
+  },
+  "E03": {
+    "tasks": [
+      "$raw = Get-ItemPropertyValue -LiteralPath 'HKLM:\\SOFTWARE\\LedgerLab\\Agent' -Name Version -ErrorAction Stop",
+      "([version]$raw -ge [version]'2.10.0') -and ([version]$raw -lt [version]'3.0.0')",
+      "Test-Path -LiteralPath 'C:\\Program Files\\LedgerLab\\Agent\\Agent.exe' -PathType Leaf",
+      "$binaryVersion = (Get-Item -LiteralPath 'C:\\Program Files\\LedgerLab\\Agent\\Agent.exe' -ErrorAction Stop).VersionInfo.FileVersion",
+      "([version]$binaryVersion -ge [version]'2.10.0') -and ([version]$binaryVersion -lt [version]'3.0.0')",
+      1,
+      "Write-Output 'Detected'\nexit 0",
+      2
+    ],
+    "assessment": [
+      0,
+      1,
+      2,
+      0,
+      1
+    ]
+  },
+  "E04": {
+    "tasks": [
+      "Select-String -LiteralPath 'C:\\Lab\\Evidence\\PilotA-MSI.log' -Pattern 'Return value 3' -SimpleMatch -Context 5,0",
+      "Get-Acl -LiteralPath 'C:\\ProgramData\\AtlasLab\\Data'",
+      1,
+      2,
+      "Get-Content -LiteralPath 'C:\\Lab\\Evidence\\PilotC-IME.log' -Tail 20",
+      3
+    ],
+    "assessment": [
+      1,
+      2,
+      0,
+      1,
+      2
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "tracks": {
+    "toolkit": {
+      "exercises": 7,
+      "tasks": 21,
+      "code": 8,
+      "questions": 21
+    },
+    "coding": {
+      "exercises": 12,
+      "tasks": 36,
+      "code": 26,
+      "questions": 36
+    },
+    "packaging": {
+      "exercises": 10,
+      "tasks": 30,
+      "code": 13,
+      "questions": 30
+    },
+    "troubleshooting": {
+      "exercises": 12,
+      "tasks": 36,
+      "code": 12,
+      "questions": 36
+    },
+    "exam": {
+      "exercises": 4,
+      "tasks": 25,
+      "code": 15,
+      "questions": 20
+    }
+  },
+  "exercises": 45,
+  "tasks": 148,
+  "code": 74,
+  "questions": 143,
+  "sourceURLs": 86
+}
+VALIDATED + BUNDLED
