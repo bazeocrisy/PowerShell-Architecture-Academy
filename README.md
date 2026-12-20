@@ -2,7 +2,7 @@
 
 An original independent personal study course for endpoint administrators. Five progressive phases cover PowerShell fundamentals, Windows internals, application packaging, reliable scripting and Intune. Each module teaches concepts before simulated practice and knowledge checks. Microsoft Learn references open in a separate tab.
 
-**Start:** open `index.html` in a browser or serve the repository as a static site. No sign-in, backend, or credentials are needed.
+**Start:** open the learning hub at `index.html` in a browser, then choose a path. The original 50-module PowerShell course is at `course.html`; existing lesson and certificate hash bookmarks redirect to the same course. No sign-in, backend, or credentials are needed.
 
 - Every section requires completing its simulated lab tasks and answering all section questions correctly.
 - Module assessments require at least 80% plus completed sections; retry and learn from explanations.
